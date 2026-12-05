@@ -12,7 +12,6 @@ import {
 
 import Header from '@/sections/Header'
 import Footer from '@/sections/Footer'
-import SEO from '@/components/SEO'
 import { fetchWooCategories, type WooCategory } from '@/lib/woocommerce'
 import {
   getCategoryVisual,
@@ -182,12 +181,6 @@ export default function CategoriesPage() {
 
   return (
     <div className="flex min-h-[100svh] flex-col bg-[#f6f7fb]">
-      <SEO
-        title="Shop by Category | DigitalHood Marketplace Zambia"
-        description="Find phones, computers, accessories, charging, audio, gaming, repairs and more in the DigitalHood marketplace category directory."
-        path="/categories"
-      />
-
       <Header />
 
       <main className="flex-1 pb-8 pt-3 sm:pt-4">

@@ -120,6 +120,7 @@ function updateJsonLd(schemas: JsonLdObject[], suppress: boolean) {
     document.head.appendChild(script)
   }
 
+  delete script.dataset.digitalhoodSsrPath
   script.textContent = serializeJsonLd({
     '@context': 'https://schema.org',
     '@graph': schemas,

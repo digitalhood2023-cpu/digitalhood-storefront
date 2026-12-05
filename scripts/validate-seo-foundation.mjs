@@ -15,6 +15,7 @@ const indexHtml = read('index.html')
 const sitemap = read('public/sitemap.xml')
 const server = read('server.js')
 const serverSeo = read('server/marketplaceSeo.js')
+const sitemapService = read('server/sitemap.js')
 const sellerDomainServer = read('server/sellerDomains.js')
 
 assert(app.includes('<MarketplaceSEO />'), 'MarketplaceSEO must be mounted globally')
@@ -38,7 +39,7 @@ assert(server.includes('getIndexHtml(distDir)'), 'server must render the built i
 assert(server.includes("X-Robots-Tag"), 'server must protect noindex routes at HTTP level')
 assert(server.includes("X-Content-Type-Options"), 'server must set basic security headers')
 assert(serverSeo.includes('AbortController'), 'remote SEO fetches must have a timeout')
-assert(serverSeo.includes('MAX_SITEMAP_PAGES'), 'dynamic sitemap generation must be bounded')
+assert(sitemapService.includes('MAX_SITEMAP_PAGES'), 'dynamic sitemap generation must be bounded')
 assert(serverSeo.includes("'@type': 'Product'"), 'server-rendered product JSON-LD is missing')
 assert(serverSeo.includes("'@type': 'OnlineStore'"), 'server-rendered store JSON-LD is missing')
 assert(serverSeo.includes(".replace(/</g, '\\\\u003c')"), 'server JSON-LD must escape HTML opening brackets')
@@ -51,7 +52,7 @@ for (const privatePath of ['/cart', '/checkout', '/wishlist', '/account', '/orde
   assert(!sitemap.includes(`${privatePath}</loc>`), `${privatePath} must not appear in sitemap`)
 }
 
-for (const publicPath of ['/shop', '/sell', '/categories', '/about', '/contact', '/privacy']) {
+for (const publicPath of ['/shop', '/sell', '/categories', '/about', '/contact', '/data-protection']) {
   assert(sitemap.includes(`${publicPath}</loc>`), `${publicPath} is missing from sitemap`)
 }
 

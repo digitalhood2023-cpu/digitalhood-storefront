@@ -28,7 +28,7 @@ import {
   getProductImageSizes,
 } from '@/lib/productImages';
 import Footer from '@/sections/Footer';
-import SEO from '@/components/SEO';
+import StorefrontBrowseLinks from '@/components/StorefrontBrowseLinks';
 import StockBadge from '@/components/StockBadge';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/store/cartStore';
@@ -1544,12 +1544,6 @@ export default function ShopPage() {
 
   return (
     <div ref={pageRef} className="flex min-h-[100svh] flex-col overflow-x-hidden bg-gray-50">
-      <SEO
-        title="Shop"
-        description="Shop phones, laptops, accessories, services and trusted products on DigitalHood Marketplace Zambia."
-        path="/shop"
-      />
-
       <Header />
 
       <main className="overflow-x-hidden py-2.5 sm:py-3 lg:py-4">
@@ -2217,6 +2211,7 @@ export default function ShopPage() {
           </div>
 
           </div>
+          {!location.search && <StorefrontBrowseLinks pathname={location.pathname} />}
         </div>
       </main>
 

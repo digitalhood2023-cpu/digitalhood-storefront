@@ -10,7 +10,6 @@ import { fileURLToPath } from 'url';
 import {
   buildServerSeo,
   getIndexHtml,
-  getSitemapXml,
   injectSeo,
 } from './server/marketplaceSeo.js';
 import {
@@ -19,6 +18,8 @@ import {
 } from './server/sellerDomains.js';
 import { createGoogleMerchantFeedService } from './server/googleMerchantFeed.js';
 import { createHomeDiscoveryService } from './server/homeDiscovery.js';
+import { createSitemapService, SITEMAP_RETRY_AFTER_SECONDS } from './server/sitemap.js';
+import { injectStorefrontInitialContent } from './server/storefrontInitialContent.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -48,6 +49,10 @@ const googleMerchantFeed = createGoogleMerchantFeedService({
   ),
 });
 const homeDiscovery = createHomeDiscoveryService({ apiBase: PAYMENTS_API_URL });
+const sitemap = createSitemapService({
+  apiBase: PAYMENTS_API_URL,
+  marketplaceOrigin: MARKETPLACE_ORIGIN,
+});
 
 const STOREFRONT_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -332,9 +337,24 @@ app.get('/api/public/home-discovery', async (req, res) => {
 });
 
 app.get('/sitemap.xml', async (_req, res) => {
-  res.type('application/xml');
-  res.setHeader('Cache-Control', 'public, max-age=900, stale-while-revalidate=3600');
-  return res.send(await getSitemapXml());
+  try {
+    const result = await sitemap.getSitemap();
+    res.setHeader('X-DigitalHood-Sitemap-Cache', result.cacheStatus);
+    res.setHeader('X-DigitalHood-Sitemap-Products', String(result.productCount));
+    res.setHeader('Last-Modified', result.generatedAt.toUTCString());
+    if (result.cacheStatus === 'STALE') {
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
+      res.setHeader('Warning', '110 - "Response is stale"');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=900, stale-while-revalidate=3600');
+    }
+    return res.type('application/xml').send(result.xml);
+  } catch (error) {
+    console.error('Sitemap generation failed:', error?.message || error);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Retry-After', String(SITEMAP_RETRY_AFTER_SECONDS));
+    return res.status(503).type('text/plain').send('The DigitalHood sitemap is temporarily unavailable.');
+  }
 });
 
 app.get('/google-merchant-feed.xml', async (req, res) => {
@@ -511,12 +531,14 @@ app.use(async (req, res) => {
       const html = injectSeo(await getIndexHtml(distDir), seo);
 
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      if (seo.statusCode) res.status(seo.statusCode);
       if (seo.noindex) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       return res.type('html').send(html);
     }
 
     const seo = await buildServerSeo(req.path);
     let html = injectSeo(await getIndexHtml(distDir), seo);
+    html = injectStorefrontInitialContent(html, req.path, { product: seo.product });
     if (seo.path === '/sell') html = injectSellLandingContent(html, await getSellLandingStyles(distDir));
     html = injectPublicSupport(html, req.path);
     if (findService(req.path) || findServiceRequest(req.path)) html = injectServiceContent(html,req.path,await getServiceStyles(distDir));
@@ -528,6 +550,7 @@ app.use(async (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
+    if (seo.statusCode) res.status(seo.statusCode);
 
     if (seo.noindex) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -537,7 +560,9 @@ app.use(async (req, res) => {
   } catch (error) {
     console.error('HTML SEO rendering failed:', error?.message || error);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    if (getSellerDomainRequest(req)) {
+    if (error?.statusCode === 503) {
+      res.status(503).setHeader('Retry-After', '30');
+    } else if (getSellerDomainRequest(req)) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.status(503);
     }

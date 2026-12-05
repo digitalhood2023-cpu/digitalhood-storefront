@@ -3,6 +3,7 @@ import {
   resolvePublicSellerAssetUrl,
 } from '@/api/publicSellers';
 import { deduplicateProductImages } from '@/lib/productGallery';
+import { isTestCatalogueListing } from '../../shared/publicCataloguePolicy.js';
 
 const STORE_URL =
   import.meta.env.VITE_WOOCOMMERCE_STORE_URL || `https://${'digitalhood'}.info`;
@@ -960,9 +961,13 @@ shortDescriptionHtml:
   };
 }
 
+function isPublicBrowseProduct(product: WooProduct) {
+  return isMarketplaceProductAvailable(product) && !isTestCatalogueListing(product);
+}
+
 function mapHomeDiscoveryShelf(value: unknown) {
   return Array.isArray(value)
-    ? value.map(mapWooProduct).filter(isMarketplaceProductAvailable)
+    ? value.map(mapWooProduct).filter(isPublicBrowseProduct)
     : [];
 }
 
@@ -1155,7 +1160,7 @@ export async function fetchMarketplaceProducts(
     : [];
   const availableProducts = rawProducts
     .map(mapWooProduct)
-    .filter(isMarketplaceProductAvailable);
+    .filter(isPublicBrowseProduct);
   const facets = data.facets || {};
 
   return {
@@ -1219,7 +1224,7 @@ export async function fetchWooProducts(
   const rawProducts = Array.isArray(data.products) ? data.products : [];
   const availableProducts = rawProducts
     .map(mapWooProduct)
-    .filter(isMarketplaceProductAvailable);
+    .filter(isPublicBrowseProduct);
 
   return {
     products: availableProducts,
@@ -1461,7 +1466,7 @@ export async function fetchWooProductsDirectFromStoreApi(
   }
 
   return {
-    products: products.map(mapWooProduct).filter(isMarketplaceProductAvailable),
+    products: products.map(mapWooProduct).filter(isPublicBrowseProduct),
     total: Number(response.headers.get('X-WP-Total') || products.length),
     totalPages: Number(response.headers.get('X-WP-TotalPages') || 1),
   };

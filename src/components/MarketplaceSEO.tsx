@@ -13,6 +13,9 @@ import {
 } from '@/lib/structuredData'
 import { SITE, type SeoConfig } from '@/lib/site'
 import sellContent from '../../config/sell-page.json'
+import { getStorefrontInitialPage } from '../../shared/storefrontInitialPages.js'
+import { getPilotProductContent } from '../../shared/pilotProductContent.js'
+import { isTestCatalogueListing } from '../../shared/publicCataloguePolicy.js'
 
 const API_BASE_URL =
   import.meta.env.VITE_PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -40,83 +43,12 @@ const STATIC_ROUTES: Record<string, StaticRoute> = {
     path: '/assistant',
     schemaType: 'WebPage',
   },
-  '/shop': {
-    heading: 'Shop',
-    title: 'Shop Phones, Laptops & Tech in Zambia',
-    description:
-      'Browse verified phones, laptops, accessories and technology products from DigitalHood Marketplace sellers in Zambia.',
-    path: '/shop',
-    schemaType: 'CollectionPage',
-  },
   '/shops': {
     heading: 'Shops',
     title: 'Marketplace Shops & Verified Sellers',
     description: 'Search and browse verified technology shops and sellers on DigitalHood Marketplace Zambia.',
     path: '/shops',
     schemaType: 'CollectionPage',
-  },
-  '/categories': {
-    heading: 'Categories',
-    title: 'Technology Product Categories',
-    description:
-      'Browse DigitalHood Marketplace categories for phones, laptops, accessories, repairs and trusted technology services in Zambia.',
-    path: '/categories',
-    schemaType: 'CollectionPage',
-  },
-  '/phone-accessories-zambia': {
-    heading: 'Phone Accessories',
-    title: 'Phone Accessories in Zambia',
-    description:
-      'Shop phone accessories from trusted sellers on DigitalHood Marketplace Zambia.',
-    path: '/phone-accessories-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/iphone-zambia': {
-    heading: 'iPhones',
-    title: 'Buy iPhones in Zambia',
-    description:
-      'Compare iPhones, prices and availability from trusted sellers on DigitalHood Marketplace Zambia.',
-    path: '/iphone-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/samsung-phones-zambia': {
-    heading: 'Samsung Phones',
-    title: 'Buy Samsung Phones in Zambia',
-    description:
-      'Compare Samsung smartphones, prices and availability on DigitalHood Marketplace Zambia.',
-    path: '/samsung-phones-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/laptops-zambia': {
-    heading: 'Laptops',
-    title: 'Buy Laptops in Zambia',
-    description:
-      'Shop laptops for business, school and personal use from trusted sellers on DigitalHood Marketplace Zambia.',
-    path: '/laptops-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/headphones-zambia': {
-    heading: 'Headphones',
-    title: 'Buy Headphones in Zambia',
-    description:
-      'Shop headphones and audio accessories from trusted sellers on DigitalHood Marketplace Zambia.',
-    path: '/headphones-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/power-banks-zambia': {
-    heading: 'Power Banks',
-    title: 'Buy Power Banks in Zambia',
-    description:
-      'Shop reliable power banks and charging accessories on DigitalHood Marketplace Zambia.',
-    path: '/power-banks-zambia',
-    schemaType: 'CollectionPage',
-  },
-  '/screen-repair-zambia': {
-    heading: 'Screen Repair',
-    title: 'Phone Screen Repair in Zambia',
-    description:
-      'Find trusted phone screen repair information and support through DigitalHood Zambia.',
-    path: '/screen-repair-zambia',
   },
   '/about': {
     heading: 'About DigitalHood',
@@ -310,7 +242,9 @@ export default function MarketplaceSEO() {
     setProduct(null)
     setRawProduct(null)
     setProductFailed(false)
-    if (!productSlug) return () => undefined
+    if (!productSlug || isTestCatalogueListing({ id: productSlug, slug: productSlug })) {
+      return () => undefined
+    }
 
     fetchWooProductBySlug(productSlug)
       .then(async (loadedProduct) => {
@@ -353,26 +287,44 @@ export default function MarketplaceSEO() {
 
   const routeSeo = useMemo<SeoConfig>(() => {
     if (pathname === '/') {
+      const home = getStorefrontInitialPage(pathname)
       return {
         path: '/',
+        title: home?.title,
+        description: home?.description,
         structuredData: [buildOnlineStoreSchema(), buildWebsiteSchema()],
       }
     }
 
     if (productSlug) {
+      if (
+        isTestCatalogueListing({ id: productSlug, slug: productSlug }) ||
+        (product && isTestCatalogueListing(product))
+      ) {
+        return {
+          title: 'Marketplace product',
+          path: `/product/${encodeURIComponent(productSlug)}`,
+          noindex: true,
+        }
+      }
+
       if (product) {
         const path = `/product/${encodeURIComponent(product.slug || productSlug)}`
+        const pilotContent = getPilotProductContent(product.slug)
+        const seoProduct = pilotContent
+          ? { ...product, name: pilotContent.title, shortDescription: pilotContent.description }
+          : product
         return {
-          title: product.name,
+          title: seoProduct.name,
           description:
-            product.shortDescription ||
-            product.description ||
-            `Buy ${product.name} from trusted sellers on DigitalHood Marketplace Zambia.`,
+            seoProduct.shortDescription ||
+            seoProduct.description ||
+            `Buy ${seoProduct.name} from trusted sellers on DigitalHood Marketplace Zambia.`,
           path,
           image: product.image,
           ogType: 'product',
           structuredData: [
-            buildProductSchema(product, rawProduct),
+            buildProductSchema(seoProduct, rawProduct),
             buildBreadcrumbSchema(
               [
                 { name: 'Home', path: '/' },
@@ -385,7 +337,7 @@ export default function MarketplaceSEO() {
                       },
                     ]
                   : []),
-                { name: product.name },
+                { name: seoProduct.name },
               ],
               path
             ),
@@ -393,11 +345,12 @@ export default function MarketplaceSEO() {
         }
       }
 
+      const pilotContent = getPilotProductContent(productSlug)
       return {
-        title: productFailed ? 'Product unavailable' : 'Marketplace product',
+        title: productFailed ? 'Product unavailable' : pilotContent?.title || 'Marketplace product',
         description: productFailed
           ? 'This DigitalHood Marketplace product is not currently available.'
-          : 'View product details, price and availability on DigitalHood Marketplace Zambia.',
+          : pilotContent?.description || 'View product details, price and availability on DigitalHood Marketplace Zambia.',
         path: `/product/${encodeURIComponent(productSlug)}`,
         noindex: productFailed,
         ogType: 'product',
@@ -456,6 +409,24 @@ export default function MarketplaceSEO() {
     }
 
     const path = CANONICAL_ALIASES[pathname] || pathname
+    const storefrontPage = getStorefrontInitialPage(path)
+    if (storefrontPage) {
+      return {
+        title: storefrontPage.title,
+        description: storefrontPage.description,
+        path,
+        structuredData: [
+          buildWebPageSchema({
+            type: path === '/screen-repair-zambia' ? 'WebPage' : 'CollectionPage',
+            name: storefrontPage.heading,
+            description: storefrontPage.description,
+            path,
+          }),
+          buildBreadcrumbSchema([{ name: 'Home', path: '/' }, { name: storefrontPage.heading }], path),
+        ],
+      }
+    }
+
     const route = STATIC_ROUTES[path]
     if (route) {
       return {
@@ -496,6 +467,9 @@ export default function MarketplaceSEO() {
     sellerStore,
     sellerFailed,
   ])
+
+  const serverGraph = document.head.querySelector<HTMLScriptElement>('script[data-digitalhood-ssr-path]')
+  if (productSlug && !product && serverGraph?.dataset.digitalhoodSsrPath === pathname) return null
 
   return <SEO priority={routeSeo.noindex ? 1000 : 1} {...routeSeo} />
 }
