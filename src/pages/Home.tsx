@@ -12,6 +12,7 @@ import Services from '@/sections/Services'
 import Newsletter from '@/sections/Newsletter'
 import RecentlyViewed from '@/sections/RecentlyViewed'
 import Footer from '@/sections/Footer'
+import StorefrontBrowseLinks from '@/components/StorefrontBrowseLinks'
 
 import {
   fetchFastHomeDiscovery,
@@ -312,6 +313,10 @@ export default function Home() {
         <Services />
 
         <Features />
+
+        <div className="mx-auto w-full max-w-[1500px] px-4 sm:px-6 lg:px-8 xl:px-12">
+          <StorefrontBrowseLinks pathname="/" />
+        </div>
 
         <Newsletter />
       </main>

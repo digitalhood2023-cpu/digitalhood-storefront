@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { getPilotProductContent } from '../shared/pilotProductContent.js'
 
 import {
   buildGoogleMerchantFeed,
@@ -54,6 +55,19 @@ test('normalizes a valid product without inventing identifiers', () => {
   assert.equal(result.product.link, 'https://store.digitalhood.info/product/hp-laptop-workstation')
 })
 
+test('uses the published pilot copy while preserving catalogue feed fields', () => {
+  const slug = '65w-usb-type-c-laptop-car-charger-dc-power-supply-adapter-for-macbook-lenovo-2'
+  const pilot = getPilotProductContent(slug)
+  const result = normalizeMerchantProduct(product({ slug }))
+
+  assert.equal(result.product.title, pilot.title)
+  assert.equal(result.product.description, pilot.description)
+  assert.equal(result.product.id, '42')
+  assert.equal(result.product.link, `https://store.digitalhood.info/product/${slug}`)
+  assert.equal(result.product.price, '12999.00 ZMW')
+  assert.equal(result.product.gtin, '4006381333931')
+})
+
 test('escapes XML and excludes invalid or unpublished products', () => {
   const feed = buildGoogleMerchantFeed([
     product(),
@@ -80,7 +94,7 @@ test('loads every declared Store API page', async () => {
   const requestedPages = []
   const fakeFetch = async (input) => {
     const url = new URL(input)
-    assert.equal(url.searchParams.get('per_page'), '50')
+    assert.equal(url.searchParams.get('per_page'), '25')
     assert.equal(url.searchParams.get('orderby'), 'id')
     assert.equal(url.searchParams.get('order'), 'asc')
     assert.equal(url.searchParams.get('stock_status'), 'instock')
@@ -111,7 +125,12 @@ test('retries a transient upstream error once without publishing a partial feed'
     fetchImpl: async () => {
       calls += 1
       if (calls === 1) {
-        return { ok: false, status: 503, body: { async cancel() { cancelled = true } } }
+        return {
+          ok: false,
+          status: 503,
+          headers: new Headers(),
+          body: { async cancel() { cancelled = true } },
+        }
       }
       return new Response(JSON.stringify([product()]), {
         headers: { 'x-wp-totalpages': '1', 'x-wp-total': '1' },
@@ -139,6 +158,17 @@ test('does not retry authentication, rate limit, or permanent upstream failures'
     fetchImpl: async () => { calls += 1; return new Response('', { status: 500 }) },
   }), /HTTP 500/)
   assert.equal(calls, 2)
+})
+
+test('does not retry a 503 carrying Retry-After', async () => {
+  let calls = 0
+  await assert.rejects(fetchLiveMerchantProducts({
+    fetchImpl: async () => {
+      calls += 1
+      return new Response('', { status: 503, headers: { 'Retry-After': '300' } })
+    },
+  }), /HTTP 503/)
+  assert.equal(calls, 1)
 })
 
 test('retries a network failure but obeys the shared cancellation deadline', async () => {
@@ -216,6 +246,32 @@ test('rejects an incomplete paginated catalogue', async () => {
     fetchLiveMerchantProducts({ fetchImpl: fakeFetch }),
     /incomplete catalogue/
   )
+})
+
+test('does not raise the catalogue size bound when using smaller pages', async () => {
+  await assert.rejects(fetchLiveMerchantProducts({
+    fetchImpl: async () => new Response('[]', {
+      headers: { 'x-wp-totalpages': '81', 'x-wp-total': '2001' },
+    }),
+  }), /unsafe page count/)
+})
+
+test('validates full pagination totals and excludes known test listings only from the feed', async () => {
+  const rows = [
+    product(),
+    product({ id: 43, images: [] }),
+    product({ id: 6317, slug: 'paypal-trial' }),
+    product({ id: 27769, slug: 'tesyt-prodoct' }),
+  ]
+  const feed = await createGoogleMerchantFeedService({
+    fetchImpl: async () => new Response(JSON.stringify(rows), {
+      headers: { 'x-wp-totalpages': '1', 'x-wp-total': String(rows.length) },
+    }),
+  }).getFeed()
+
+  assert.equal(feed.productCount, 1)
+  assert.deepEqual(feed.excludedByReason, { image: 1, test_listing: 2 })
+  assert.doesNotMatch(feed.xml, /paypal-trial|tesyt-prodoct/)
 })
 
 test('serves the last good feed when a refresh fails', async () => {

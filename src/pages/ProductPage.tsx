@@ -82,6 +82,7 @@ import {
   SellerDomainCommerceFooter,
   SellerDomainCommerceHeader,
 } from '@/components/seller/SellerDomainCommerceChrome'
+import { getPilotProductContent } from '../../shared/pilotProductContent.js'
 
 const productTextStyle = { color: 'var(--product-text)' }
 
@@ -750,8 +751,19 @@ export default function ProductPage({
   const ratingText = product
     ? getRatingText(product.averageRating, product.ratingCount)
     : ''
+  const pilotContent = getPilotProductContent(product?.slug)
+  const productDisplayName = pilotContent?.title || product?.name || ''
   const productDetailRows = useMemo(() => {
     if (!product) return []
+
+    const marketplaceSpecifications = [
+      { label: 'Condition', value: product.condition || '' },
+      { label: 'Brand', value: product.brand || '' },
+      { label: 'SKU', value: product.sku || '' },
+    ]
+    if (pilotContent) {
+      return mergeProductSpecificationRows([...pilotContent.specs], marketplaceSpecifications)
+    }
 
     const publicSpecifications = (product.specifications || []).map((item) => ({
       label: item.label,
@@ -764,19 +776,13 @@ export default function ProductPage({
     const descriptionSpecifications = extractDescriptionSpecificationRows(
       getProductDescriptionHtml(product)
     )
-    const marketplaceSpecifications = [
-      { label: 'Condition', value: product.condition || '' },
-      { label: 'Brand', value: product.brand || '' },
-      { label: 'SKU', value: product.sku || '' },
-    ]
-
     return mergeProductSpecificationRows(
       publicSpecifications,
       attributeSpecifications,
       descriptionSpecifications,
       marketplaceSpecifications
     )
-  }, [product])
+  }, [product, pilotContent])
   const verifiedReviews = useMemo(
     () => productReviews.filter((review) => review.verified),
     [productReviews]
@@ -804,7 +810,7 @@ export default function ProductPage({
     ? { ...baseSellerDisplay, sellerUrl: '/' }
     : baseSellerDisplay
 
-  const descriptionHtml = product ? getProductDescriptionHtml(product) : ''
+  const descriptionHtml = pilotContent?.description || (product ? getProductDescriptionHtml(product) : '')
   const hasLongDescription = descriptionHtml.length > 1400
 
   const productImages =
@@ -819,6 +825,9 @@ export default function ProductPage({
     ...productImages,
   ])
   if (displayImages.length === 0) displayImages.push('/logo.jpg')
+  const selectedImageAlt = pilotContent && displayImages.length > 1
+    ? `${productDisplayName}, photo ${selectedImage + 1} of ${displayImages.length}`
+    : productDisplayName
 
   const {
     viewportRef: galleryViewportRef,
@@ -1440,7 +1449,7 @@ export default function ProductPage({
             </div>
           ) : (
             <MarketplaceProductLayout
-              title={<h1>{product.name}</h1>}
+              title={<h1>{productDisplayName}</h1>}
               gallery={<>
                 <div
                   className="relative mb-3 aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-2xl bg-gray-100 sm:mb-4 lg:aspect-[5/4]"
@@ -1452,7 +1461,7 @@ export default function ProductPage({
                     src={getOptimizedImageUrl(displayImages[selectedImage], 'large')}
                     srcSet={getImageSrcSet(displayImages[selectedImage], 'large')}
                     sizes="(min-width: 1024px) 45vw, 100vw"
-                    alt={product.name}
+                    alt={selectedImageAlt}
                     className="h-full w-full cursor-zoom-in select-none object-cover"
                     loading="eager"
                     decoding="async"
@@ -1738,7 +1747,7 @@ export default function ProductPage({
                       className="h-10 w-10 rounded-xl border-2 border-gray-200 hover:border-black"
                       onClick={() =>
                         navigator.share?.({
-                          title: product.name,
+                          title: productDisplayName,
                           url: window.location.href,
                         })
                       }
@@ -1882,6 +1891,8 @@ export default function ProductPage({
                           </span>
                         )}
                       </div>
+
+                      {pilotContent && <p className="text-sm text-dh-dark-gray">{pilotContent.description}</p>}
 
                       {productDetailRows.length > 0 ? (
                         <dl className="dh-product-specs">
@@ -2125,7 +2136,7 @@ export default function ProductPage({
           <div className="mx-auto flex w-full max-w-[1500px] items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-dh-dark-gray">
-                {product.name}
+                {productDisplayName}
               </p>
               <p className="font-display text-lg font-bold text-dh-primary">
                 {formatProductPrice(activePrice)}
@@ -2166,7 +2177,7 @@ export default function ProductPage({
           className="fixed inset-0 z-[100] flex touch-none flex-col bg-black/95 text-white"
           role="dialog"
           aria-modal="true"
-          aria-label={`${product.name} image gallery`}
+          aria-label={`${productDisplayName} image gallery`}
         >
           <div
             className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"
@@ -2176,7 +2187,7 @@ export default function ProductPage({
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">
-                {product.name}
+                {productDisplayName}
               </p>
               <p className="text-xs text-white/65">
                 {selectedImage + 1} / {displayImages.length}
@@ -2246,7 +2257,7 @@ export default function ProductPage({
             <img
               ref={galleryImageRef}
               src={displayImages[selectedImage]}
-              alt={product.name}
+              alt={selectedImageAlt}
               className="max-h-full max-w-full select-none object-contain"
               style={galleryImageStyle}
               draggable={false}
@@ -2281,7 +2292,7 @@ export default function ProductPage({
               >
                 <img
                   src={image}
-                  alt={`${product.name} ${index + 1}`}
+                  alt={`${productDisplayName}, photo ${index + 1}`}
                   className="h-full w-full object-cover"
                 />
               </button>

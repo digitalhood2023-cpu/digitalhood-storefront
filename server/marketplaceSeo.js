@@ -2,7 +2,10 @@ import fs from 'fs/promises'
 import path from 'path'
 import { buildSellPageSeo } from './sellLandingPage.js'
 import { getPublicPolicy } from './supportPages.js'
-import { SERVICE_PAGES, buildServiceSeo } from './servicePages.js'
+import { buildServiceSeo } from './servicePages.js'
+import { getPilotProductContent } from '../shared/pilotProductContent.js'
+import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
+import { getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
 
 const SITE = 'https://store.digitalhood.info'
 const API = process.env.PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -13,24 +16,9 @@ const DEFAULT_DESCRIPTION =
 const IMAGE = `${SITE}/logo.jpg`
 const START = '<!-- DIGITALHOOD_SEO_START -->'
 const END = '<!-- DIGITALHOOD_SEO_END -->'
-const MAX_SITEMAP_PAGES = 100
-const PAGE_SIZE = 100
-
-const PUBLIC_ROUTES = [
-  ...SERVICE_PAGES.map(service => service.path),
-  '/', '/shop', '/shops', '/sell', '/categories', '/phone-accessories-zambia', '/iphone-zambia',
-  '/samsung-phones-zambia', '/laptops-zambia', '/headphones-zambia',
-  '/power-banks-zambia', '/screen-repair-zambia', '/about', '/contact',
-  '/support', '/help', '/faqs', '/shipping', '/returns', '/warranty', '/terms',
-  '/privacy', '/cookies', '/marketplace-terms', '/seller-terms',
-  '/prohibited-products', '/dispute-resolution', '/data-protection',
-  '/incident-response',
-]
 
 const STATIC = {
-  '/shop': ['Shop Phones, Laptops & Tech in Zambia', 'Browse verified phones, laptops, accessories and technology products from DigitalHood Marketplace sellers in Zambia.'],
   '/shops': ['Marketplace Shops & Verified Sellers', 'Search and browse verified technology shops and sellers on DigitalHood Marketplace Zambia.'],
-  '/categories': ['Technology Product Categories', 'Browse DigitalHood Marketplace categories for phones, laptops, accessories, repairs and trusted technology services in Zambia.'],
   '/about': ['About DigitalHood Marketplace Zambia', 'Learn about DigitalHood Creations Limited and our mission to build a trusted, secure and scalable online marketplace in Zambia.'],
   '/contact': ['Contact DigitalHood Zambia', 'Contact DigitalHood Marketplace for sales, customer service and marketplace support in Zambia.'],
   '/support': ['DigitalHood Marketplace Support', 'Get help with DigitalHood Marketplace orders, products, payments and account questions.'],
@@ -53,9 +41,6 @@ const NOINDEX = [
 const esc = (value) => String(value || '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-const xml = (value) => String(value || '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 const text = (value) => String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
 const absolute = (value, fallback = SITE) => {
   try { return new URL(value || fallback, SITE).toString() } catch { return fallback }
@@ -67,7 +52,7 @@ const decode = (value) => {
     return decoded && decoded.length <= 200 && !/[\u0000-\u001f\u007f]/.test(decoded) ? decoded : ''
   } catch { return '' }
 }
-const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : null
+const finite = (value) => value != null && String(value).trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 const json = (value) => JSON.stringify(value)
   .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
@@ -81,10 +66,41 @@ async function fetchJson(url) {
   } catch { return null } finally { clearTimeout(timeout) }
 }
 
+async function fetchPublicProduct(slug) {
+  const endpoint = /^\d+$/.test(slug) ? slug : `slug/${encodeURIComponent(slug)}`
+  try {
+    const response = await fetch(`${API}/api/products/${endpoint}?include_variations=0`, {
+      signal: AbortSignal.timeout(6000),
+      headers: { Accept: 'application/json' },
+    })
+    if (response.status === 404 || response.status === 410) return null
+    if (!response.ok) throw new Error(`Catalogue returned ${response.status}`)
+    const data = await response.json()
+    const product = data?.product || data
+    if (!product?.id || !product.name) throw new Error('Catalogue response was incomplete')
+    return product
+  } catch (cause) {
+    const error = new Error('Product catalogue temporarily unavailable', { cause })
+    error.statusCode = 503
+    throw error
+  }
+}
+
+function shortDescription(value, limit) {
+  const description = text(value).replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim()
+  if (description.length <= limit) return description
+  const prefix = description.slice(0, limit - 1)
+  const wordEnd = prefix.lastIndexOf(' ')
+  return `${wordEnd > 0 ? prefix.slice(0, wordEnd) : prefix}…`
+}
+
 function base(pathname = '/') {
   const path = normalize(ALIASES[pathname] || pathname)
   const policy = getPublicPolicy(path)
-  const [title, description] = policy ? [policy.title, policy.subtitle] : STATIC[path] || [DEFAULT_TITLE, DEFAULT_DESCRIPTION]
+  const storefrontPage = getStorefrontInitialPage(path)
+  const [title, description] = policy ? [policy.title, policy.subtitle]
+    : storefrontPage ? [storefrontPage.title, storefrontPage.description]
+      : STATIC[path] || [DEFAULT_TITLE, DEFAULT_DESCRIPTION]
   const noindex = NOINDEX.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
   return { title, description, path, image: IMAGE, type: 'website', noindex, graph: [] }
 }
@@ -94,7 +110,8 @@ function availability(product) {
   if (status === 'outofstock' || product?.canAddToCart === false || product?.can_add_to_cart === false) return 'https://schema.org/OutOfStock'
   if (status === 'onbackorder') return 'https://schema.org/BackOrder'
   if (status === 'preorder') return 'https://schema.org/PreOrder'
-  return 'https://schema.org/InStock'
+  if (status === 'instock' || product?.inStock === true || product?.is_in_stock === true) return 'https://schema.org/InStock'
+  return undefined
 }
 
 function condition(product) {
@@ -147,28 +164,39 @@ function productGraph(product, path, sellerCanonicalUrl = '', canonicalUrl = '')
 }
 
 async function productSeo(slug, options = {}) {
-  const lookup = await fetchJson(`${API}/api/products?slug=${encodeURIComponent(slug)}&per_page=1`)
-  const listed = Array.isArray(lookup?.products) ? lookup.products[0] : null
-  const id = Number(slug) || Number(listed?.id)
-  if (!id) return null
-  const detail = await fetchJson(`${API}/api/products/${id}`)
-  const product = detail?.product || detail
-  if (!product?.id) return null
+  const product = await fetchPublicProduct(slug)
+  if (!product || (product.status && product.status !== 'publish')) return null
   const productSellerKey = text(product?.sellerKey || product?.seller_key || product?.seller?.key)
   if (options.sellerKey && productSellerKey !== text(options.sellerKey)) return null
   const canonicalSlug = product.slug || slug
   const path = `/product/${encodeURIComponent(canonicalSlug)}`
-  const sellerKey = productSellerKey
-  const sellerDomain = sellerKey
-    ? await fetchJson(`${API}/api/public/storefront-hosts/seller/${encodeURIComponent(sellerKey)}`)
-    : null
   const canonicalUrl = options.canonicalUrl || absolute(path)
+  if (isTestCatalogueListing({ id: product.id, slug: canonicalSlug })) {
+    return { ...base(path), title: text(product.name), canonicalUrl, noindex: true }
+  }
+
+  const pilot = getPilotProductContent(canonicalSlug)
+  const title = pilot?.title || text(product.name)
+  const description = pilot?.description || shortDescription(product.shortDescription || product.short_description || product.description, 420) || `View ${title} on DigitalHood Marketplace Zambia.`
+  const image = absolute(product.imageOriginal || product.imageLarge || product.image, IMAGE)
+  const stock = availability(product)
+  const category = Array.isArray(product.categories)
+    ? product.categories.find((entry) => /^[a-z0-9-]+$/.test(entry?.slug || '') && entry.slug !== 'categorizes')
+    : null
+  const sellerDomain = productSellerKey && !options.sellerCanonicalUrl
+    ? await fetchJson(`${API}/api/public/storefront-hosts/seller/${encodeURIComponent(productSellerKey)}`)
+    : null
   const sellerCanonicalUrl = options.sellerCanonicalUrl || sellerDomain?.domain?.url || ''
   return {
-    title: text(product.name),
-    description: text(product.shortDescription || product.short_description || product.description || `Buy ${product.name} on DigitalHood Marketplace Zambia.`),
-    path, canonicalUrl, image: absolute(product.imageOriginal || product.imageLarge || product.image, IMAGE),
-    type: 'product', noindex: false, graph: productGraph(product, path, sellerCanonicalUrl, canonicalUrl),
+    title, description: shortDescription(description, 165), path, canonicalUrl, image,
+    type: 'product', noindex: false,
+    graph: productGraph({ ...product, name: title, shortDescription: description }, path, sellerCanonicalUrl, canonicalUrl),
+    product: {
+      name: title, description, image, alt: title, price: finite(product.price),
+      inStock: stock === 'https://schema.org/InStock' ? true : stock === 'https://schema.org/OutOfStock' ? false : undefined,
+      variable: product.type === 'variable',
+      categoryName: category?.name, categoryPath: category ? `/category/${category.slug}` : undefined,
+    },
   }
 }
 
@@ -194,7 +222,11 @@ export async function buildServerSeo(pathname, options = {}) {
   const product = path.match(/^\/product\/([^/]+)$/)
   if (product) {
     const slug = decode(product[1])
-    return slug ? (await productSeo(slug, options)) || { ...base(path), canonicalUrl: options.canonicalUrl, noindex: true } : { ...base(path), canonicalUrl: options.canonicalUrl, noindex: true }
+    if (isTestCatalogueListing({ id: slug, slug })) {
+      return { ...base(path), canonicalUrl: options.canonicalUrl, noindex: true }
+    }
+    const seo = slug ? await productSeo(slug, options) : null
+    return seo || { ...base(path), title: 'Product unavailable', canonicalUrl: options.canonicalUrl, noindex: true, statusCode: 404 }
   }
   const seller = path.match(/^\/(?:seller|stores)\/([^/]+)$/)
   if (seller) {
@@ -215,13 +247,14 @@ function head(seo) {
   const title = seo.title.toLowerCase().includes(NAME.toLowerCase()) ? seo.title : `${seo.title} | ${NAME}`
   const canonical = seo.canonicalUrl || absolute(seo.path)
   const robots = seo.noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'
-  const ld = seo.noindex || !seo.graph?.length ? '' : `<script type="application/ld+json">${json({ '@context': 'https://schema.org', '@graph': seo.graph })}</script>`
+  const ld = seo.noindex || !seo.graph?.length ? '' : `<script type="application/ld+json" data-digitalhood-json-ld="page" data-digitalhood-ssr-path="${esc(seo.path)}">${json({ '@context': 'https://schema.org', '@graph': seo.graph })}</script>`
   return `${START}\n<title>${esc(title)}</title>\n<meta name="description" content="${esc(seo.description)}" />\n<meta name="robots" content="${robots}" />\n<meta name="googlebot" content="${robots}" />\n<link rel="canonical" href="${esc(canonical)}" />\n<meta property="og:title" content="${esc(title)}" />\n<meta property="og:description" content="${esc(seo.description)}" />\n<meta property="og:type" content="${esc(seo.type || 'website')}" />\n<meta property="og:url" content="${esc(canonical)}" />\n<meta property="og:image" content="${esc(seo.image || IMAGE)}" />\n<meta property="og:locale" content="en_ZM" />\n<meta property="og:site_name" content="DigitalHood" />\n<meta name="twitter:card" content="summary_large_image" />\n<meta name="twitter:title" content="${esc(title)}" />\n<meta name="twitter:description" content="${esc(seo.description)}" />\n<meta name="twitter:image" content="${esc(seo.image || IMAGE)}" />\n${ld}\n${END}`
 }
 
 export function injectSeo(html, seo) {
   const pattern = new RegExp(`${START}[\\s\\S]*?${END}`)
-  return pattern.test(html) ? html.replace(pattern, head(seo)) : html.replace('</head>', `${head(seo)}\n</head>`)
+  const markup = head(seo)
+  return pattern.test(html) ? html.replace(pattern, () => markup) : html.replace('</head>', () => `${markup}\n</head>`)
 }
 
 let cachedIndex = null
@@ -229,34 +262,4 @@ export async function getIndexHtml(distDir) {
   if (cachedIndex) return cachedIndex
   cachedIndex = await fs.readFile(path.join(distDir, 'index.html'), 'utf8')
   return cachedIndex
-}
-
-export async function getSitemapXml() {
-  const paths = new Set(PUBLIC_ROUTES)
-  const sellerKeys = new Set()
-  for (let page = 1; page <= MAX_SITEMAP_PAGES; page += 1) {
-    const data = await fetchJson(`${API}/api/products?per_page=${PAGE_SIZE}&page=${page}`)
-    const products = Array.isArray(data?.products) ? data.products : []
-    for (const product of products) {
-      if (product?.id) paths.add(`/product/${encodeURIComponent(product.slug || product.id)}`)
-      const sellerKey = product?.sellerKey || product?.seller_key || product?.seller?.key
-      if (sellerKey) sellerKeys.add(String(sellerKey))
-    }
-    const totalPages = Number(data?.totalPages || data?.total_pages || 1)
-    if (!products.length || page >= totalPages) break
-  }
-  const sellerKeyList = Array.from(sellerKeys)
-  const domainLookupConcurrency = 8
-  for (let index = 0; index < sellerKeyList.length; index += domainLookupConcurrency) {
-    const batch = sellerKeyList.slice(index, index + domainLookupConcurrency)
-    await Promise.all(batch.map(async (sellerKey) => {
-      const result = await fetchJson(`${API}/api/public/storefront-hosts/seller/${encodeURIComponent(sellerKey)}`)
-      paths.add(
-        result?.domain?.url ||
-        `/seller/${encodeURIComponent(sellerKey)}`
-      )
-    }))
-  }
-  const urls = Array.from(paths).sort().map((item) => `  <url><loc>${xml(absolute(item))}</loc></url>`).join('\n')
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
 }

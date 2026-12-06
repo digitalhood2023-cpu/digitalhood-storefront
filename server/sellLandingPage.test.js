@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { buildSellPageSeo, injectSellLandingContent, renderSellLandingPage } from './sellLandingPage.js'
-import { buildServerSeo, injectSeo, getSitemapXml } from './marketplaceSeo.js'
+import { buildServerSeo, injectSeo } from './marketplaceSeo.js'
+import { createSitemapService } from './sitemap.js'
 
 const content = createRequire(import.meta.url)('../config/sell-page.json')
 
@@ -56,12 +57,22 @@ test('copied text is escaped before insertion in server HTML and JSON-LD', () =>
   } finally { content.heading = prior }
 })
 
-test('sitemap keeps the seller page even when catalogue requests fail', async () => {
-  const previousFetch = globalThis.fetch
-  try {
-    globalThis.fetch = async () => { throw new Error('offline fixture') }
-    const sitemap = await getSitemapXml()
-    assert.ok(sitemap.includes('<loc>https://store.digitalhood.info/sell</loc>'))
-    for (const privatePath of ['seller.digitalhood.info/apply', '/checkout</loc>', '/account</loc>']) assert.ok(!sitemap.includes(privatePath))
-  } finally { globalThis.fetch = previousFetch }
+test('last complete sitemap keeps the seller page when a refresh fails', async () => {
+  let clock = 0
+  const service = createSitemapService({
+    apiBase: 'https://catalogue.example',
+    marketplaceOrigin: 'https://store.digitalhood.info',
+    now: () => clock,
+    cacheTtlMs: 1,
+    fetchImpl: async () => {
+      if (clock > 0) throw new Error('offline fixture')
+      return Response.json({ products: [], total: 0, totalPages: 0 })
+    },
+  })
+  await service.getSitemap()
+  clock = 2
+  const { xml: sitemap, cacheStatus } = await service.getSitemap()
+  assert.equal(cacheStatus, 'STALE')
+  assert.ok(sitemap.includes('<loc>https://store.digitalhood.info/sell</loc>'))
+  for (const privatePath of ['seller.digitalhood.info/apply', '/checkout</loc>', '/account</loc>']) assert.ok(!sitemap.includes(privatePath))
 })

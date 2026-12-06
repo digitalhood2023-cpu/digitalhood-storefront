@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildServerSeo, injectSeo } from './marketplaceSeo.js'
+
+const appleSlug = 'apple-usb-c-20w-power-adapter-fast-charging-original-charger'
+
+test('publishes cleaned pilot copy with the live canonical and purchase details', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.includes('/api/public/storefront-hosts/')) return new Response(null, { status: 404 })
+    assert.match(url, new RegExp(`/api/products/slug/${appleSlug}\\?include_variations=0$`))
+    return Response.json({ product: {
+      id: 6378, slug: appleSlug, name: 'Apple USB-C 20W Power Adapter ? Fast Charging Original Charger',
+      status: 'publish', sellerKey: 'digitalhood', stock_status: 'instock', price: '150',
+      image: 'https://digitalhood.info/adapter.webp',
+      categories: [{ name: 'Wall chargers', slug: 'charger-head' }],
+    } })
+  })
+
+  const seo = await buildServerSeo(`/product/${appleSlug}`)
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.equal(seo.title, 'Apple USB-C 20W Power Adapter')
+  assert.equal(seo.canonicalUrl, `https://store.digitalhood.info/product/${appleSlug}`)
+  assert.equal(seo.product.inStock, true)
+  assert.equal(seo.product.categoryPath, '/category/charger-head')
+  assert.equal(seo.graph[0].name, seo.title)
+  assert.equal(seo.graph[0].description, seo.product.description)
+  assert.equal(seo.graph[0].offers.price, '150.00')
+  assert.match(injectSeo('<head></head>', seo), /data-digitalhood-json-ld="page"/)
+})
+
+test('distinguishes an unavailable catalogue from a removed product', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }))
+  const missing = await buildServerSeo('/product/removed-listing')
+  assert.equal(missing.statusCode, 404)
+  assert.equal(missing.noindex, true)
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 503 }))
+  await assert.rejects(buildServerSeo('/product/catalogue-failure'), { statusCode: 503 })
+})
+
+test('marks known test records noindex without a lookup or product graph', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch')
+  for (const route of ['/product/paypal-trial', '/product/27769']) {
+    const seo = await buildServerSeo(route)
+    assert.equal(seo.noindex, true)
+    assert.equal(seo.product, undefined)
+    assert.deepEqual(seo.graph, [])
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import ts from 'typescript'
 import { SERVICE_PAGES, buildServiceSeo, findService, findServiceRequest, injectServiceContent, renderServicePage } from './servicePages.js'
-import { buildServerSeo, getSitemapXml, injectSeo } from './marketplaceSeo.js'
+import { buildServerSeo, injectSeo } from './marketplaceSeo.js'
+import { createSitemapService } from './sitemap.js'
 
 test('all three service pages have real public content and private request routes, without remote dependencies',async()=>{
   const original=global.fetch;global.fetch=()=>{throw Error('No remote dependency allowed')}
@@ -20,7 +21,11 @@ test('all three service pages have real public content and private request route
       const head=injectSeo('<head></head>',seo);assert.ok(head.includes('https://store.digitalhood.info'+service.path));assert.ok(!head.includes('noindex'))
       const request=renderServicePage(service.path+'/request');assert.ok(request.includes('JavaScript'));assert.ok(request.includes('mailto:contact@digitalhood.info'));assert.ok(!request.includes('<form'))
     }
-    const sitemap=await getSitemapXml()
+    const { xml: sitemap } = await createSitemapService({
+      apiBase: 'https://catalogue.example',
+      marketplaceOrigin: 'https://store.digitalhood.info',
+      fetchImpl: async () => Response.json({ products: [], total: 0, totalPages: 0 }),
+    }).getSitemap()
     for(const service of SERVICE_PAGES){assert.ok(sitemap.includes(service.path+'</loc>'));assert.ok(!sitemap.includes(service.path+'/request</loc>'))}
   } finally {global.fetch=original}
 })

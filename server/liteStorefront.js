@@ -1,4 +1,7 @@
 /* Read-only, server-rendered catalogue. No React, browser JS, tracking, or payment writes. */
+import { getPilotProductContent } from '../shared/pilotProductContent.js';
+import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js';
+
 const PAGE_SIZE = 12;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const FRESH_MS = 60_000;
@@ -30,6 +33,7 @@ export function normalizeProduct(raw) {
   const id = Number(raw.id);
   if (!Number.isSafeInteger(id) || id < 1 || !raw.name) return null;
   const slug = String(raw.slug || id).slice(0, 240);
+  const pilotContent = getPilotProductContent(slug);
   const direct = raw.price;
   const minorUnit = Number(raw.prices?.currency_minor_unit ?? 2);
   const price = direct !== null && direct !== undefined && String(direct).trim() !== ''
@@ -43,11 +47,11 @@ export function normalizeProduct(raw) {
     ? 'Out of stock' : status === 'instock' || raw.in_stock === true || raw.is_in_stock === true
       ? 'In stock when checked' : 'Availability to be confirmed';
   return {
-    id, slug, name: plainText(raw.name, 200),
+    id, slug, name: pilotContent?.title || plainText(raw.name, 200),
     price: Number.isFinite(price) && price >= 0 ? `${currency} ${price.toFixed(2)}` : 'Price unavailable',
     stock,
     seller: plainText(raw.sellerStoreName || raw.seller_store_name || raw.seller?.storeName || '', 100),
-    description: plainText(raw.shortDescription || raw.short_description || raw.description || '', 900),
+    description: pilotContent?.description || plainText(raw.shortDescription || raw.short_description || raw.description || '', 900),
     image: safeImage(raw.imageThumb || raw.image_thumb || raw.imageCard || raw.image_card || raw.image || raw.images?.[0]),
     hasOptions: raw.type === 'variable' || raw.hasOptions === true,
   };
@@ -155,7 +159,8 @@ export function createLiteCatalogue({
       const result = await load(`/api/search/products?${params}`, (raw) => {
         if (!raw || !Array.isArray(raw.products)) throw failure('Catalogue response was incomplete.');
         return {
-          products: raw.products.slice(0, PAGE_SIZE).map(normalizeProduct).filter(Boolean),
+          products: raw.products.slice(0, PAGE_SIZE).map(normalizeProduct)
+            .filter((product) => product && !isTestCatalogueListing(product)),
           totalPages: Math.max(1, Math.min(500, Math.trunc(Number(raw.totalPages) || 1))),
         };
       });

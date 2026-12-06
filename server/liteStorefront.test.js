@@ -33,6 +33,29 @@ test('returned HTML contains catalogue content but no scripts, automatic images,
   assert.ok(Buffer.byteLength(html) < 8000);
 });
 
+test('shows improved pilot copy and hides the known test listings from browse results', async () => {
+  const pilot = {
+    ...product,
+    id: 26532,
+    slug: 'foldable-laptop-stand-7-levels-abs-portable-tablet-computer-bracket',
+    name: 'Old title',
+    description: 'Old supplier copy',
+  };
+  const internal = { ...product, id: 6317, slug: 'paypal-trial', name: 'Paypal Trial' };
+  const service = createLiteCatalogue({ fetchImpl: async (url) => {
+    if (new URL(url).pathname === '/api/search/products') {
+      return response({ products: [pilot, internal, { ...product, slug: 'tesyt-prodoct' }], totalPages: 1 });
+    }
+    return response({ product: url.includes(pilot.slug) ? pilot : internal });
+  } });
+
+  const result = await service.list();
+  assert.deepEqual(result.data.products.map((item) => item.slug), [pilot.slug]);
+  assert.match(renderLiteList(result), /7-Level Foldable Laptop and Tablet Stand/);
+  assert.match((await service.product(pilot.slug)).data.description, /seven height settings/);
+  assert.equal((await service.product(internal.slug)).data.slug, internal.slug);
+});
+
 test('escapes search queries, names, prices, seller names and image attributes', async () => {
   const service = createLiteCatalogue({ fetchImpl: async () => response({ products: [{ ...product, name: '\"><script>alert(1)</script>&', seller_store_name: '" & <b>Seller</b>', image: 'javascript:alert(1)' }], totalPages: 1 }) });
   const html = renderLiteList(await service.list('\"><img src=x onerror=alert(1)>'));

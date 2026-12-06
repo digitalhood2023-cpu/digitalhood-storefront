@@ -50,9 +50,21 @@ jobs:
         run: |
           set -euo pipefail
 
-          npm start > /tmp/digitalhood-storefront.log 2>&1 &
+          node --input-type=module - <<'NODE' &
+          import { createServer } from 'node:http'
+          createServer((_request, response) => {
+            response.writeHead(200, { 'Content-Type': 'application/json' })
+            response.end(JSON.stringify({
+              products: [{ id: 1, slug: 'smoke-test-product', status: 'publish' }],
+              total: 1,
+              totalPages: 1,
+            }))
+          }).listen(3001, '127.0.0.1')
+          NODE
+          CATALOGUE_PID=$!
+          PAYMENTS_API_URL=http://127.0.0.1:3001 npm start > /tmp/digitalhood-storefront.log 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true; cat /tmp/digitalhood-storefront.log' EXIT
+          trap 'kill "$SERVER_PID" "$CATALOGUE_PID" 2>/dev/null || true; cat /tmp/digitalhood-storefront.log' EXIT
 
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3000/ > /tmp/home.html; then
@@ -70,6 +82,7 @@ jobs:
           grep -F '<urlset' /tmp/sitemap.xml
           grep -F 'https://store.digitalhood.info/shop' /tmp/sitemap.xml
           grep -F 'https://store.digitalhood.info/sell' /tmp/sitemap.xml
+          grep -F 'https://store.digitalhood.info/product/smoke-test-product' /tmp/sitemap.xml
 
           curl -fsS http://127.0.0.1:3000/sell > /tmp/sell.html
           grep -F 'Sell on DigitalHood Zambia | Start Your Online Store' /tmp/sell.html

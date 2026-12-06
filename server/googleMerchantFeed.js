@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { getPilotProductContent } from '../shared/pilotProductContent.js'
+import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
 
 const GOOGLE_NAMESPACE = 'http://base.google.com/ns/1.0'
 const DEFAULT_MARKETPLACE_ORIGIN = 'https://store.digitalhood.info'
@@ -7,9 +9,11 @@ const DEFAULT_SOURCE_URL =
   'https://digitalhood.info/wp-json/wc/store/v1/products'
 // Large Store API pages can exhaust the upstream PHP worker on rich catalogues.
 // Keep each request small and preserve the existing 2,000-product safety bound.
-const DEFAULT_PAGE_SIZE = 50
-const MAX_SOURCE_PAGES = 40
+const DEFAULT_PAGE_SIZE = 25
+const MAX_SOURCE_PRODUCTS = 2_000
+const MAX_SOURCE_PAGES = MAX_SOURCE_PRODUCTS / DEFAULT_PAGE_SIZE
 const SOURCE_CONCURRENCY = 2
+const DEFAULT_SOURCE_TIMEOUT_MS = 45_000
 const SOURCE_FIELDS = [
   'id', 'name', 'title', 'slug', 'status', 'prices', 'price', 'currency',
   'images', 'image', 'description', 'short_description', 'descriptionHtml',
@@ -403,6 +407,9 @@ export function normalizeMerchantProduct(
 
   if (status !== 'publish') return { product: null, reason: 'unpublished' }
   if (!id || !title || !slug) return { product: null, reason: 'identity' }
+  if (isTestCatalogueListing({ id, slug })) {
+    return { product: null, reason: 'test_listing' }
+  }
   if (product.is_password_protected === true) {
     return { product: null, reason: 'password_protected' }
   }
@@ -417,6 +424,7 @@ export function normalizeMerchantProduct(
   const brand = inferBrand(product, values)
   const gtin = normalizeGtin(product, values)
   const mpn = normalizeMpn(product, values)
+  const pilot = getPilotProductContent(slug)
   const link = new URL(
     `/product/${encodeURIComponent(slug)}`,
     `${marketplaceOrigin.replace(/\/+$/, '')}/`
@@ -425,8 +433,8 @@ export function normalizeMerchantProduct(
   return {
     product: {
       id,
-      title,
-      description: buildDescription(product, title),
+      title: pilot?.title || title,
+      description: pilot?.description || buildDescription(product, title),
       link,
       imageLink: primaryImage,
       additionalImageLinks: images
@@ -556,9 +564,13 @@ async function fetchProductPage(fetchImpl, sourceUrl, page, signal) {
       }
       throw error
     }
-    // Never retry auth, validation or rate-limit failures. One bounded retry
-    // handles transient upstream 5xx responses within the shared deadline.
-    if (attempt === 0 && response.status >= 500 && response.status <= 599) {
+    // Leave requests with an upstream Retry-After to the next feed refresh.
+    if (
+      attempt === 0 &&
+      response.status >= 500 &&
+      response.status <= 599 &&
+      !response.headers.has('retry-after')
+    ) {
       await response.body?.cancel()
       await delay(250, undefined, { signal })
       continue
@@ -567,6 +579,7 @@ async function fetchProductPage(fetchImpl, sourceUrl, page, signal) {
   }
 
   if (!response.ok) {
+    await response.body?.cancel()
     throw new Error(`Merchant feed source returned HTTP ${response.status}.`)
   }
 
@@ -584,7 +597,7 @@ async function fetchProductPage(fetchImpl, sourceUrl, page, signal) {
   const totalProducts = totalHeader === null ? null : Number(totalHeader)
   if (
     totalProducts !== null &&
-    (!Number.isInteger(totalProducts) || totalProducts < 0)
+    (!Number.isInteger(totalProducts) || totalProducts < 0 || totalProducts > MAX_SOURCE_PRODUCTS)
   ) {
     throw new Error('Merchant feed source returned an invalid product count.')
   }
@@ -595,7 +608,7 @@ async function fetchProductPage(fetchImpl, sourceUrl, page, signal) {
 export async function fetchLiveMerchantProducts({
   fetchImpl = globalThis.fetch,
   sourceUrl = DEFAULT_SOURCE_URL,
-  timeoutMs = 25_000,
+  timeoutMs = DEFAULT_SOURCE_TIMEOUT_MS,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('A fetch implementation is required.')
 
@@ -632,6 +645,10 @@ export async function fetchLiveMerchantProducts({
       }
     }
 
+    if (products.length > MAX_SOURCE_PRODUCTS) {
+      throw new Error('Merchant feed source returned too many products.')
+    }
+
     const uniqueIds = new Set(products.map((product) => String(product?.id || '')))
     if (uniqueIds.has('') || uniqueIds.size !== products.length) {
       throw new Error('Merchant feed source returned missing or duplicate product IDs.')
@@ -656,7 +673,7 @@ export function createGoogleMerchantFeedService({
   marketplaceOrigin = DEFAULT_MARKETPLACE_ORIGIN,
   cacheTtlMs = 15 * 60 * 1000,
   staleTtlMs = 48 * 60 * 60 * 1000,
-  timeoutMs = 25_000,
+  timeoutMs = DEFAULT_SOURCE_TIMEOUT_MS,
 } = {}) {
   let cache = null
   let refreshPromise = null
@@ -673,7 +690,8 @@ export function createGoogleMerchantFeedService({
       throw new Error('Merchant feed refresh produced no valid products.')
     }
 
-    if (feed.productCount < Math.max(1, Math.floor(rawProducts.length / 2))) {
+    const reviewedProductCount = rawProducts.length - (feed.excludedByReason.test_listing || 0)
+    if (feed.productCount < Math.max(1, Math.floor(reviewedProductCount / 2))) {
       throw new Error('Merchant feed refresh rejected too many source products.')
     }
 
