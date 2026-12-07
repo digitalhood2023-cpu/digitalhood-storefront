@@ -16,7 +16,6 @@ import {
   Loader2,
   Menu,
   MapPin,
-  PackageCheck,
   Search,
   Star,
   Store,
@@ -25,7 +24,6 @@ import {
 
 import Header from '@/sections/Header'
 import Footer from '@/sections/Footer'
-import SEO from '@/components/SEO'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -35,6 +33,19 @@ import {
   type PublicStoreDirectoryResponse,
 } from '@/api/publicSellers'
 import { acquireBodyScrollLock } from '@/lib/bodyScrollLock'
+import {
+  getStorefrontInitialPage,
+  normalizeStorefrontSellers,
+  storefrontSellerPreloadId,
+} from '../../shared/storefrontInitialPages.js'
+
+const directoryPage = getStorefrontInitialPage('/shops')!
+
+function readInitialSellers() {
+  const source = document.getElementById(storefrontSellerPreloadId)?.textContent
+  if (!source) return []
+  try { return normalizeStorefrontSellers(JSON.parse(source)) } catch { return [] }
+}
 
 const EMPTY_DIRECTORY: PublicStoreDirectoryResponse = {
   success: true,
@@ -290,6 +301,8 @@ export default function ShopsPage() {
     setSearchParams,
   ] = useSearchParams()
 
+  const [initialSellers] = useState(readInitialSellers)
+
   const [
     directory,
     setDirectory,
@@ -368,6 +381,9 @@ export default function ShopsPage() {
       searchParams.get('page') || 1
     )
   )
+
+  const showInitialSellers = initialSellers.length > 0 && (isLoading || loadError !== '')
+    && !query.trim() && !category && !location && !accountType && sort === 'featured' && page === 1
 
   useEffect(() => {
     let cancelled = false
@@ -489,15 +505,9 @@ export default function ShopsPage() {
 
   return (
     <div className="flex min-h-[100svh] flex-col bg-gray-50">
-      <SEO
-        title="Marketplace Shops & Verified Sellers | DigitalHood Zambia"
-        description="Search and browse verified technology shops and sellers on DigitalHood Marketplace Zambia."
-        path="/shops"
-      />
-
       <Header />
 
-      <main className="pb-12 pt-5">
+      <main id="main-content" className="pb-12 pt-5">
         <div className="mx-auto w-full max-w-[1500px] px-4 sm:px-6 lg:px-8 xl:px-12">
           <nav className="mb-5 flex items-center gap-2 text-sm text-gray-500">
             <Link
@@ -513,6 +523,9 @@ export default function ShopsPage() {
               Shops
             </span>
           </nav>
+
+          <h1 className="font-display text-2xl font-black text-dh-primary sm:text-3xl">{directoryPage.heading}</h1>
+          <p className="mt-2 max-w-2xl text-sm text-dh-dark-gray">{directoryPage.description}</p>
 
           <section className="mt-5 lg:hidden">
             <Button
@@ -782,7 +795,22 @@ export default function ShopsPage() {
           </div>
 
           <section className="mt-6">
-            {isLoading ? (
+            {showInitialSellers ? (
+              <div className="rounded-3xl bg-white p-5 shadow-sm">
+                <h2 className="font-display text-2xl font-black text-dh-primary">Seller directory</h2>
+                <p className="mt-1 text-sm text-gray-500" role="status">
+                  {loadError ? 'Showing recently listed shops. The live directory could not refresh.' : 'Updating the seller directory…'}
+                </p>
+                <ul className="mt-3 list-disc space-y-2 pl-5">
+                  {initialSellers.map(({ key, storeName, tagline }) => (
+                    <li key={key}>
+                      <Link to={`/seller/${encodeURIComponent(key)}`} className="font-bold text-dh-primary underline underline-offset-4">{storeName}</Link>
+                      {tagline && <span className="ml-2 text-sm text-dh-dark-gray">{tagline}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : isLoading ? (
               <div className="flex min-h-[360px] items-center justify-center rounded-3xl bg-white shadow-sm">
                 <div className="text-center">
                   <Loader2 className="mx-auto h-10 w-10 animate-spin text-dh-primary" />
@@ -807,7 +835,7 @@ export default function ShopsPage() {
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <h2 className="font-display text-2xl font-black text-dh-primary">
-                      Marketplace shops
+                      Seller directory
                     </h2>
                     <p className="mt-1 text-sm text-gray-500">
                       Showing{' '}
@@ -823,11 +851,6 @@ export default function ShopsPage() {
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center gap-2 text-sm font-bold text-gray-500">
-                    <PackageCheck className="h-4 w-4 text-dh-secondary" />
-                    Approved DigitalHood
-                    storefronts
-                  </div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
@@ -914,6 +937,11 @@ export default function ShopsPage() {
               </div>
             )}
           </section>
+          <nav aria-label="Browse the marketplace" className="mt-6 flex flex-wrap gap-4 text-sm text-dh-primary">
+            {directoryPage.links.map(({ href, label }) => (
+              <Link to={href} key={href} className="underline underline-offset-4">{label}</Link>
+            ))}
+          </nav>
         </div>
       </main>
 

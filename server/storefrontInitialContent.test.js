@@ -35,6 +35,36 @@ test('landing product links accept only safe public catalogue records', () => {
   assert.doesNotMatch(html, /Test row|outside\.example|non-test-slug/)
 })
 
+test('shops initial HTML links to validated public sellers and safely preloads those same cards', () => {
+  const rows = [
+    { key: 'seller-123', storeName: 'Example & Co', tagline: 'Technology <accessories>' },
+    { key: 'seller-123', storeName: 'Duplicate shop' },
+    { key: '../contact', storeName: 'Invalid destination' },
+    { key: 'another-store', storeName: 'Another store', tagline: '</script><script>alert(1)</script>' },
+    { key: 'without-name', storeName: '\n\n' },
+  ]
+  const html = injectStorefrontInitialContent(template, '/shops/', { sellers: rows })
+  assert.match(html, /<main id="main-content"><h1>Marketplace shops<\/h1>/)
+  assert.match(html, /<a href="\/seller\/seller-123">Example &amp; Co<\/a> <span>Technology &lt;accessories&gt;<\/span>/)
+  assert.match(html, /<a href="\/seller\/another-store">Another store<\/a>/)
+  assert.doesNotMatch(html, /Duplicate shop|Invalid destination|without-name|<script>alert/)
+
+  const preload = html.match(/<\/noscript><\/div><\/div>\s*<script id="dh-storefront-sellers" type="application\/json">([^<]+)<\/script>/)?.[1]
+  assert.ok(preload, 'seller preload is outside the React root and cannot include a literal closing script tag')
+  assert.deepEqual(JSON.parse(preload), [rows[0], rows[3]])
+  assert.doesNotMatch(injectStorefrontInitialContent(template, '/shop', { sellers: rows }), /dh-storefront-sellers|\/seller\/seller-123/)
+})
+
+test('shops serves useful directory context and navigation when no seller snapshot is available', () => {
+  const html = injectStorefrontInitialContent(template, '/shops')
+  assert.match(html, /<h1>Marketplace shops<\/h1>/)
+  assert.match(html, /Find shops on DigitalHood Marketplace in Zambia\./)
+  for (const path of ['/shop', '/categories', '/sell']) {
+    assert.ok(html.includes(`href="${path}"`))
+  }
+  assert.doesNotMatch(html, /dh-storefront-sellers|<h2>Seller directory<\/h2>/)
+})
+
 test('initial product body shows real details, escapes text and declines unsafe image URLs', () => {
   const html = injectStorefrontInitialContent(template, '/product/fixture', { product: {
     name: 'Desk stand', description: 'Foldable <stand>', image: 'javascript:alert(1)',

@@ -43,13 +43,6 @@ const STATIC_ROUTES: Record<string, StaticRoute> = {
     path: '/assistant',
     schemaType: 'WebPage',
   },
-  '/shops': {
-    heading: 'Shops',
-    title: 'Marketplace Shops & Verified Sellers',
-    description: 'Search and browse verified technology shops and sellers on DigitalHood Marketplace Zambia.',
-    path: '/shops',
-    schemaType: 'CollectionPage',
-  },
   '/about': {
     heading: 'About DigitalHood',
     title: 'About DigitalHood Marketplace Zambia',

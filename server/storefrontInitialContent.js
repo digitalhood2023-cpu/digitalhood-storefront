@@ -1,7 +1,12 @@
 import { escapeHtml as esc } from './liteStorefront.js'
 import { getPilotProductContent } from '../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
-import { getStorefrontFeaturedProducts, getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
+import {
+  getStorefrontFeaturedProducts,
+  getStorefrontInitialPage,
+  normalizeStorefrontSellers,
+  storefrontSellerPreloadId,
+} from '../shared/storefrontInitialPages.js'
 
 export { getStorefrontInitialPage, storefrontCategoryPaths } from '../shared/storefrontInitialPages.js'
 
@@ -57,6 +62,14 @@ function renderLanding(page, products) {
     ${listings.length ? `<h2>Explore products</h2>${linkList(listings)}` : ''}`
 }
 
+function renderSellerDirectory(page, sellers) {
+  const directory = sellers.length ? `<h2>Seller directory</h2><ul>${sellers.map(({ key, storeName, tagline }) =>
+    `<li><a href="/seller/${encodeURIComponent(key)}">${esc(storeName)}</a>${tagline ? ` <span>${esc(tagline)}</span>` : ''}</li>`).join('')}</ul>` : ''
+
+  return `<h1>${esc(page.heading)}</h1><p>${esc(page.description)}</p>${directory}
+    <h2>Browse the marketplace</h2>${linkList(page.links)}`
+}
+
 function renderProduct(product) {
   const image = safeImage(product.image)
   const price = (typeof product.price === 'number' || plain(product.price)) ? Number(product.price) : NaN
@@ -75,19 +88,25 @@ function renderProduct(product) {
     ${category.length ? `<h2>Browse the category</h2>${linkList(category)}` : ''}</div></div>`
 }
 
-export function injectStorefrontInitialContent(html, pathname, { product, products } = {}) {
+export function injectStorefrontInitialContent(html, pathname, { product, products, sellers } = {}) {
   const page = getStorefrontInitialPage(pathname)
   const isProduct = /^\/product\/[^/]+\/?$/.test(pathname) && plain(product?.name)
   if (!page && !isProduct) return html
   const litePath = isProduct ? `/lite${pathname.replace(/\/$/, '')}` : '/lite'
+  const sellerDirectory = page?.path === '/shops' ? normalizeStorefrontSellers(sellers) : null
+  const preload = sellerDirectory?.length
+    ? `\n<script id="${storefrontSellerPreloadId}" type="application/json">${JSON.stringify(sellerDirectory).replace(/</g, '\\u003c')}</script>`
+    : ''
+  const main = sellerDirectory ? renderSellerDirectory(page, sellerDirectory)
+    : page ? renderLanding(page, products) : renderProduct(product)
   const content = `<div class="dh-initial" data-dh-initial>
     <header><a href="/">DigitalHood Marketplace</a><nav aria-label="Storefront"><a href="/shop">Shop</a><a href="/categories">Categories</a><a href="${esc(litePath)}">Low-data catalogue</a></nav></header>
-    <main id="main-content">${page ? renderLanding(page, products) : renderProduct(product)}</main>
+    <main id="main-content">${main}</main>
     <footer><a href="/shipping">Shipping &amp; delivery</a><a href="/returns">Returns</a><a href="/warranty">Warranty</a><a href="/support">Help</a></footer>
     <noscript><style>#dh-startup{display:none!important}</style></noscript></div>`
 
   return html.replace('</head>', () => `${styles}\n</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${content}</div>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${content}</div>${preload}`)
     .replace('id="dh-app-shell"', 'id="dh-app-shell" style="display:none"')
     .replace('<h1>DigitalHood Marketplace</h1>', '<p class="dh-startup-heading">DigitalHood Marketplace</p>')
 }

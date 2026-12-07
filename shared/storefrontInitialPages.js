@@ -68,6 +68,11 @@ const pages = {
     'Browse technology from DigitalHood marketplace sellers in Zambia. Open a listing to see its current price, available options and delivery information.',
     ['/categories', ...mainCategoryLinks, '/shops'],
   ],
+  '/shops': [
+    'Marketplace shops', 'Marketplace Shops & Sellers in Zambia',
+    'Find shops on DigitalHood Marketplace in Zambia. Open a seller’s profile to browse their listings and learn more about their store.',
+    ['/shop', '/categories', '/sell'],
+  ],
   '/categories': [
     'Shop by category', 'Technology Product Categories',
     'Explore phones, computers, accessories, replacement parts and repair services on DigitalHood Marketplace Zambia.',
@@ -113,6 +118,7 @@ const pages = {
 
 const extraLabels = {
   '/shops': 'Marketplace stores',
+  '/sell': 'Sell on DigitalHood',
   '/services/repair': 'Gadget repairs',
   '/services/accessories': 'Help choosing accessories',
   '/warranty': 'Warranty information',
@@ -143,4 +149,24 @@ export function getStorefrontInitialPage(pathname) {
 
 export function getStorefrontFeaturedProducts(path) {
   return (featuredByPath.get(path) || []).map(slug => ({ slug, name: getPilotProductContent(slug).title }))
+}
+
+export const storefrontSellerPreloadId = 'dh-storefront-sellers'
+
+function sellerText(value, maxLength) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, maxLength) : ''
+}
+
+export function normalizeStorefrontSellers(rows) {
+  if (!Array.isArray(rows)) return []
+
+  const sellers = new Map()
+  for (const row of rows) {
+    const key = typeof row?.key === 'string' ? row.key.trim() : ''
+    const storeName = sellerText(row?.storeName, 120)
+    if (!/^[a-z0-9][a-z0-9_-]{0,199}$/i.test(key) || !storeName || sellers.has(key)) continue
+    sellers.set(key, { key, storeName, tagline: sellerText(row.tagline, 200) })
+    if (sellers.size >= 12) break
+  }
+  return [...sellers.values()]
 }
