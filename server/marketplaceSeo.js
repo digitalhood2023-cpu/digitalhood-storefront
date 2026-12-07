@@ -18,7 +18,6 @@ const START = '<!-- DIGITALHOOD_SEO_START -->'
 const END = '<!-- DIGITALHOOD_SEO_END -->'
 
 const STATIC = {
-  '/shops': ['Marketplace Shops & Verified Sellers', 'Search and browse verified technology shops and sellers on DigitalHood Marketplace Zambia.'],
   '/about': ['About DigitalHood Marketplace Zambia', 'Learn about DigitalHood Creations Limited and our mission to build a trusted, secure and scalable online marketplace in Zambia.'],
   '/contact': ['Contact DigitalHood Zambia', 'Contact DigitalHood Marketplace for sales, customer service and marketplace support in Zambia.'],
   '/support': ['DigitalHood Marketplace Support', 'Get help with DigitalHood Marketplace orders, products, payments and account questions.'],

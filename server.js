@@ -20,6 +20,7 @@ import { createGoogleMerchantFeedService } from './server/googleMerchantFeed.js'
 import { createHomeDiscoveryService } from './server/homeDiscovery.js';
 import { createSitemapService, SITEMAP_RETRY_AFTER_SECONDS } from './server/sitemap.js';
 import { injectStorefrontInitialContent } from './server/storefrontInitialContent.js';
+import { createSellerDirectorySnapshot, SELLER_DIRECTORY_RETRY_SECONDS } from './server/sellerDirectorySnapshot.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,6 +50,7 @@ const googleMerchantFeed = createGoogleMerchantFeedService({
   ),
 });
 const homeDiscovery = createHomeDiscoveryService({ apiBase: PAYMENTS_API_URL });
+const sellerDirectory = createSellerDirectorySnapshot({ apiBase: PAYMENTS_API_URL });
 const sitemap = createSitemapService({
   apiBase: PAYMENTS_API_URL,
   marketplaceOrigin: MARKETPLACE_ORIGIN,
@@ -537,8 +539,17 @@ app.use(async (req, res) => {
     }
 
     const seo = await buildServerSeo(req.path);
+    let sellers;
+    if (seo.path === '/shops') {
+      try {
+        sellers = await sellerDirectory.get();
+      } catch (error) {
+        console.error('Seller directory rendering failed:', error?.message || error);
+        res.status(503).setHeader('Retry-After', String(SELLER_DIRECTORY_RETRY_SECONDS));
+      }
+    }
     let html = injectSeo(await getIndexHtml(distDir), seo);
-    html = injectStorefrontInitialContent(html, req.path, { product: seo.product });
+    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers });
     if (seo.path === '/sell') html = injectSellLandingContent(html, await getSellLandingStyles(distDir));
     html = injectPublicSupport(html, req.path);
     if (findService(req.path) || findServiceRequest(req.path)) html = injectServiceContent(html,req.path,await getServiceStyles(distDir));
