@@ -1301,7 +1301,7 @@ export default function ShopPage() {
         sellerVerified: Boolean(product.sellerVerified || product.seller?.verified || product.sellerKey === 'digitalhood'),
         sellerCustomerId: product.sellerCustomerId || product.seller?.customerId || '',
         sellerAvatarUrl: (product.sellerKey || product.seller?.key) === 'digitalhood' ? '/logo.jpg' : '',
-        sellerFeedbackText: (product.sellerKey || product.seller?.key) === 'digitalhood' ? '100% positive' : 'New seller',
+        sellerFeedbackText: 'Feedback not available',
       },
       1
     );
