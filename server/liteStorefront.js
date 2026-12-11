@@ -169,11 +169,12 @@ export function createLiteCatalogue({
     async product(slug) {
       const safeSlug = String(slug || '');
       if (!safeSlug || safeSlug.length > 240 || /[\/\\\x00-\x1f\x7f]/.test(safeSlug)) throw failure('Invalid product link.', 404);
+      if (isTestCatalogueListing({ id: safeSlug, slug: safeSlug })) throw failure('This product is not available.', 404);
       const path = /^\d+$/.test(safeSlug) ? `/api/products/${safeSlug}?include_variations=0`
         : `/api/products/slug/${encodeURIComponent(safeSlug)}?include_variations=0`;
       return load(path, (raw) => {
         const product = normalizeProduct(raw?.product || raw);
-        if (!product) throw failure('This product is not available.', 404);
+        if (!product || isTestCatalogueListing(product)) throw failure('This product is not available.', 404);
         return product;
       });
     },
