@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getPilotProductContent } from '../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
+import { cleanCatalogueText } from '../shared/catalogueText.js'
 
 const GOOGLE_NAMESPACE = 'http://base.google.com/ns/1.0'
 const DEFAULT_MARKETPLACE_ORIGIN = 'https://store.digitalhood.info'
@@ -358,11 +359,11 @@ function getProductPrice(product = {}) {
 }
 
 function buildDescription(product, title) {
-  const shortDescription = cleanText(
+  const shortDescription = cleanCatalogueText(
     product.short_description || product.shortDescription || '',
     GOOGLE_DESCRIPTION_LIMIT
   )
-  const description = cleanText(
+  const description = cleanCatalogueText(
     product.description || product.descriptionHtml || '',
     GOOGLE_DESCRIPTION_LIMIT
   )
@@ -390,7 +391,7 @@ export function normalizeMerchantProduct(
 ) {
   const status = String(product.status || 'publish').trim().toLowerCase()
   const id = cleanText(product.id, 50)
-  const title = cleanText(
+  const title = cleanCatalogueText(
     product.name || product.title || '',
     GOOGLE_TITLE_LIMIT
   )
