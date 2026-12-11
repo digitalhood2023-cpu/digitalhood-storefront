@@ -14,8 +14,12 @@ export function readBrowsePage(value) {
 }
 
 export function buildBrowsePageHref(pathname, search, page) {
-  const requested = readBrowsePage(String(page))
-  if (requested === null) throw new RangeError('Invalid catalogue page number')
+  // Browsing may have more pages than the conservative SEO indexing cap.
+  // Keep the link functional; excessive/unknown URLs remain noindex in SEO.
+  const requested = Number(page)
+  if (!Number.isSafeInteger(requested) || requested < 1 || requested > 1_000_000) {
+    throw new RangeError('Invalid catalogue page number')
+  }
   const params = new URLSearchParams(search)
   params.delete('page')
   if (requested > 1) params.set('page', String(requested))
