@@ -1,6 +1,7 @@
 /* Read-only, server-rendered catalogue. No React, browser JS, tracking, or payment writes. */
 import { getPilotProductContent } from '../shared/pilotProductContent.js';
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js';
+import { cleanCatalogueText } from '../shared/catalogueText.js';
 
 const PAGE_SIZE = 12;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -15,10 +16,7 @@ export function escapeHtml(value) {
 }
 
 function plainText(value, maximum = 240) {
-  return String(value ?? '').replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/\s+/g, ' ').trim().slice(0, maximum);
+  return cleanCatalogueText(value, maximum);
 }
 
 function safeImage(value) {
@@ -169,11 +167,12 @@ export function createLiteCatalogue({
     async product(slug) {
       const safeSlug = String(slug || '');
       if (!safeSlug || safeSlug.length > 240 || /[\/\\\x00-\x1f\x7f]/.test(safeSlug)) throw failure('Invalid product link.', 404);
+      if (isTestCatalogueListing({ id: safeSlug, slug: safeSlug })) throw failure('This product is not available.', 404);
       const path = /^\d+$/.test(safeSlug) ? `/api/products/${safeSlug}?include_variations=0`
         : `/api/products/slug/${encodeURIComponent(safeSlug)}?include_variations=0`;
       return load(path, (raw) => {
         const product = normalizeProduct(raw?.product || raw);
-        if (!product) throw failure('This product is not available.', 404);
+        if (!product || isTestCatalogueListing(product)) throw failure('This product is not available.', 404);
         return product;
       });
     },

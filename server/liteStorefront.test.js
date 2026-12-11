@@ -53,7 +53,7 @@ test('shows improved pilot copy and hides the known test listings from browse re
   assert.deepEqual(result.data.products.map((item) => item.slug), [pilot.slug]);
   assert.match(renderLiteList(result), /7-Level Foldable Laptop and Tablet Stand/);
   assert.match((await service.product(pilot.slug)).data.description, /seven height settings/);
-  assert.equal((await service.product(internal.slug)).data.slug, internal.slug);
+  await assert.rejects(service.product(internal.slug), /not available/);
 });
 
 test('escapes search queries, names, prices, seller names and image attributes', async () => {
@@ -181,4 +181,19 @@ test('routes return usable error HTML with 503, Retry-After and no-store', async
   assert.equal(res.headers['Retry-After'], '10');
   assert.match(res.body, /Search products/);
   assert.doesNotMatch(res.body, /private internal error/);
+});
+
+test('known test products are inaccessible in Lite even by direct slug or numeric ID', async () => {
+  let fetches = 0;
+  const service = createLiteCatalogue({
+    fetchImpl: async () => { fetches++; return response({ product: { ...product, id: 6317, slug: 'different-slug' } }); },
+  });
+
+  for (const slug of ['paypal-trial', 'tesyt-prodoct', '6317', '27769']) {
+    await assert.rejects(service.product(slug), (error) => error.status === 404);
+  }
+  assert.equal(fetches, 0, 'known test slugs and IDs are rejected before fetching upstream');
+
+  await assert.rejects(service.product('different-slug'), (error) => error.status === 404);
+  assert.equal(fetches, 1, 'test IDs returned under alternate slugs are also rejected');
 });

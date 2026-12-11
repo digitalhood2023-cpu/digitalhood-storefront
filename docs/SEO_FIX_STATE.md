@@ -1,0 +1,87 @@
+# DigitalHood Marketplace — Remediation State
+
+> **Single source of truth for the ongoing storefront SEO, catalogue quality and marketplace reliability programme.**
+> Update this file at every implementation checkpoint. Do not mark an issue DONE solely because a commit exists or a crawler stopped reporting it.
+
+**Last updated:** 2026-12-11 (Africa/Lusaka)  
+**Production storefront:** https://store.digitalhood.info  
+**Repository:** https://github.com/digitalhood2023-cpu/digitalhood-storefront  
+**Initial implementation PR:** https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/77  
+**Baseline sources:** User-supplied `DigitalHood_SEO_Audit_2026-12-07.pdf` (Semrush, 100-page sample) and 2026-12-09 Screaming Frog exports `internal_all.csv`, `indexability.csv`, `pagination_all.csv`, `issues_overview_report.csv`. These are different crawls; do not merge their counts or claim they measure Google indexing.
+
+## Rules for updating the state
+
+- **OPEN:** observed issue, no validated fix. **IN_PR:** code committed for review, not yet merged. **MERGED_UNVERIFIED:** merged to main, awaiting deployment/real-world acceptance. **DONE:** deployed, tests and live checks passed. **NEEDS_DECISION:** business/legal/operational direction required. **MONITOR:** intentional or crawler-specific; confirm periodically.
+- For every task, record evidence, exact paths, PR/commit, owner and verification date. Preserve earlier findings; do not rewrite historical baselines.
+- Do not change payment processing, shipping/returns promises, seller stock, public customer data, robots policies, or live infrastructure solely to quiet an SEO warning.
+- The `main` branch may auto-deploy. Use CI and stage/rollback checks for any changes that affect customer buying flows.
+- Before saying "all fixed", complete live verification, Search Console validation, mobile performance measurements, fulfilment checks and a fresh full crawl.
+
+## Baseline (2026-12-09 crawl exports)
+
+- **311** crawled URLs; **179** marked indexable by the crawler and **132** non-indexable. Of the 132, **106** were Lite URLs intentionally excluded from indexing.
+- **34** category URLs in the export; **24** used the generic homepage title and H1 in initial HTML; 10 had dedicated initial metadata.
+- The reported **single 4xx/404** was `/cdn-cgi/l/email-protection` (Cloudflare email obfuscation), not a broken product.
+- Overview export recorded one URL containing a space and two missing-alt image findings, but the export does not identify which sources/images. Obtain the detailed inlinks/image reports before editing.
+- Semrush site-health baseline **75/100** from 2026-12-07 across 100 pages; separate from the 311-URL crawl and not a post-fix score.
+
+## Fix register
+
+| ID | Priority | Area / confirmed evidence | State | Owner / validation gate |
+|---|---|---|---|---|
+| DH-SEO-001 | P0 | 24 audited category URLs had generic initial metadata; some categories became rendered `noindex` with false 'Page not found'. | IN_PR | Storefront / CI, then live HTML + hydrated DOM on /category/screen-protectors, /category/chargers-2, /category/games and a negative-control invalid route. |
+| DH-CAT-002 | P0 | Known test product slugs/IDs may be linked or directly visited in public Lite/product detail routes. | IN_PR | Storefront / browse, direct slug, numeric ID, Lite, Merchant feed, sitemap and checkout handoff; avoid deleting test orders. |
+| DH-CAT-003 | P1 | Supplier shortcode `[xlmodel]-[photo]-[0000]` leaks into imported product content, titles/descriptions/schema in samples; escaped entities and generic descriptions. | IN_PR (presentation/feed cleanup; original import data still needs remediation) | Import/API + frontend / staged test products and identical clean text in HTML, JSON-LD, search, Lite and feeds. |
+| DH-CAT-004 | P1 | Misclassification: Screen Protectors included cables/charger; PC/Laptops included an audio receiver. | OPEN | Catalogue merchandiser / review source taxonomy and mapping, correct seller assignments without broad destructive category changes. |
+| DH-CAT-005 | P1 | Public product copy and compatibility/condition/photography inconsistent. | OPEN | Catalogue + sellers / prioritized SKU checklist, accurate model and included items. |
+| DH-POL-006 | P0 | Homepage free-delivery-over-K500 message conflicts with shipping policy. | NEEDS_DECISION | Business/operations / verify checkout calculations, define eligibility, then align pages and checkout. Do not invent a delivery promise. |
+| DH-POL-007 | P0 | Public change-of-mind seven-day returns text conflicts with previously requested defective-only policy. | NEEDS_DECISION | Business/legal / confirm lawful policy and existing promises, update all sources and merchant settings consistently. |
+| DH-SEO-008 | P1 | Initial HTML vs hydrated SEO metadata and multi-H1 crawler warnings. | OPEN | Storefront / compare initial, rendered, invalid routes; check hidden startup fallback before altering headings. |
+| DH-SEO-009 | P1 | Sitemap accessible but Semrush reports missing/not crawlable. | OPEN | Infra/SEO / inspect crawler fetch, Cloudflare rules, sitemap content, GSC submission; do not remove a working sitemap. |
+| DH-SEO-010 | P1 | Product schema exists on samples despite Semrush's zero-schema summary. | MONITOR | SEO / Rich Results Test, validated offer price/availability/variant canonical, no duplicate JSON-LD. |
+| DH-SEO-011 | P1 | Broken link observations point to Cloudflare email-protection endpoint. | MONITOR | Infra/SEO / check real browser contact action, crawler user agent, email-obfuscation setting and inlinks. |
+| DH-SEO-012 | P1 | Internal links and pagination depth for indexable catalogue pages; some pages had only one inlink. | OPEN | Storefront/SEO / relevant links with distinct paginated URLs, no incorrect canonical-to-page-one rule. |
+| DH-SEO-013 | P2 | 1 space-containing URL and 2 images missing alt text in crawl overview. | OPEN | Content/SEO / fetch detailed image + inlink exports and correct only identified occurrences. |
+| DH-SEO-014 | P2 | Cloudflare robots Content-Signal syntax flagged by crawler; /llms.txt parser notice. | MONITOR | Infra / verify Googlebot access, do not confuse unknown crawler token or llms.txt with core SEO. |
+| DH-SEO-015 | P2 | Warnings: thin copy, duplicate titles, high HTML ratio, low unique links. | OPEN | Content + storefront / fix useful product/category content and taxonomy first, then recrawl. |
+| DH-PERF-016 | P1 | No valid mobile CrUX/Lighthouse baseline from preceding audit (PageSpeed rate-limited). | OPEN | Frontend / LCP <=2.5s, INP <=200ms, CLS <=0.1 at p75 mobile; establish actual baseline. |
+| DH-PAY-017 | P1 | Checkout reliability, duplicate callbacks and idempotent orders have not been independently audited. | OPEN | Payments / staging replay + callback verification; do not assert an incident without evidence. |
+| DH-STOCK-018 | P1 | Inventory authority and POS offline reservation/sync conflicts need integration acceptance tests. | OPEN | Inventory/POS / last-unit and replay tests per location. |
+| DH-OPS-019 | P1 | Delivery, seller SLA, support-case flow and refunds need instrumented customer-journey baseline. | OPEN | Marketplace operations / measurable order-to-delivery and resolution checks. |
+| DH-SEC-020 | P1 | CI dependency audit log mentions a `qs` advisory; CI succeeded, but a security review may still be required. | OPEN | Engineering / verify dependency tree, installed patched versions, production exposure and advisory remediation. |
+| DH-GROW-021 | P2 | Search Console query/page coverage, local SEO and buyer-search tests underdeveloped. | OPEN | SEO/growth / GSC, GA4 and real stocked SKU ranking/checkout funnel evidence. |
+
+## Implementation checkpoint / PR #77
+
+**Branch:** `fix/seo-category-registry-2026-12-11`  
+**Changes authored to date:**
+1. Add 24 dedicated category entries and related links in `shared/storefrontInitialPages.js`; regression tests in `server/storefrontInitialContent.test.js`.
+2. Block public Lite direct access to known test SKUs by slug, ID and normalized API response in `server/liteStorefront.js`; regression tests in `server/liteStorefront.test.js`.
+3. Ensure public product-detail lookup uses the same test-product exclusion in `src/lib/woocommerce.ts`.
+4. Normalize known supplier shortcode markers, double-encoded entities, and HTML-to-text fields consistently across server Product SEO, the React product mapper, Lite, and Google Merchant feed; add dedicated server/merchant normalization tests. This is display/feed cleanup only; do not mistake it for editing original WooCommerce data.
+5. Upgrade the `qs` override and package lock to patched 6.16.1 to address GHSA-6pq8-jhm2-2vcw. Verify `npm ci` and `npm audit` with the CI pipeline.
+6. This state file.
+
+**Quality gate:** GitHub Actions storefront verification must succeed at the final PR head. Record the successful run and final merge SHA in the next update. Passing CI alone does not prove the live release is deployed or Google has indexed the corrected pages.
+
+## Acceptance checklist (run after deployment)
+
+- [ ] `/category/screen-protectors`, `/category/chargers-2`, `/category/games` and `/category/macbook` return 200, correct title, H1, canonical and intended robots in raw HTML **and** hydrated page.
+- [ ] Invalid category does not pretend to be an indexable generic catalogue page.
+- [ ] `/lite/product/paypal-trial`, `/lite/product/tesyt-prodoct`, their numeric IDs and main `/product/` equivalents do not expose purchasable test content.
+- [ ] No genuine public items disappear from category/search/product routes.
+- [ ] Product SEO, Lite pages and Merchant XML display readable titles/descriptions without `[xlmodel]-[photo]-[0000]` or double-encoded entities.
+- [ ] `npm ci`, dependency audit and production build succeed with the `qs` 6.16.1 override and lockfile.
+- [ ] Sitemap includes real intended public categories and products, excludes internal/test fixtures.
+- [ ] Existing purchase, stock, seller, user account and payment flows pass their regression checks.
+- [ ] Re-crawl all intended public URLs; compare dated before/after reports without treating purposeful `noindex` as a defect.
+
+## How to resume
+
+1. Open this exact file from `main` and inspect the latest GitHub PR / Actions results before proposing changes.
+2. Take the highest-priority **OPEN** task that is safe without a business decision; read the code and audit evidence.
+3. Create a focused branch, implement the smallest fix, add tests, run CI, review, merge when green, and record the merge SHA here.
+4. Mark **DONE** only after post-deployment verification. Track blockers explicitly and never silently close them.
+5. For business-policy decisions, record the approved rule and its source before changing customer promises.
+
+**No production operations, financial transactions, Merchant Center edits, Cloudflare policy changes or external seller catalogue edits are authorized by this state file itself.**
