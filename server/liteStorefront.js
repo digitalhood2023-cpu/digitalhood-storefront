@@ -1,6 +1,7 @@
 /* Read-only, server-rendered catalogue. No React, browser JS, tracking, or payment writes. */
 import { getPilotProductContent } from '../shared/pilotProductContent.js';
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js';
+import { cleanCatalogueText } from '../shared/catalogueText.js';
 
 const PAGE_SIZE = 12;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -15,10 +16,7 @@ export function escapeHtml(value) {
 }
 
 function plainText(value, maximum = 240) {
-  return String(value ?? '').replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
-    .replace(/\s+/g, ' ').trim().slice(0, maximum);
+  return cleanCatalogueText(value, maximum);
 }
 
 function safeImage(value) {
