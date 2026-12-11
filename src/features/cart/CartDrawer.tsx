@@ -139,7 +139,7 @@ function groupCartItemsByStore(items: CartDrawerItem[]) {
       avatarUrl: item.sellerAvatarUrl || (isDigitalHood ? '/logo.jpg' : ''),
       verified: Boolean(item.sellerVerified || isDigitalHood),
       feedbackText:
-        item.sellerFeedbackText || (isDigitalHood ? '100% positive' : 'New seller'),
+        item.sellerFeedbackText || 'Feedback not available',
       items: [],
       subtotal: 0,
     }
