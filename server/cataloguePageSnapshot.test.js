@@ -124,6 +124,24 @@ test('serves bounded stale data during a transient 503 without poisoning the cac
   await assert.rejects(service.get('/shop', 2), /HTTP 503/)
 })
 
+test('an expired negative snapshot cannot keep a newly valid page at HTTP 404 during an outage', async () => {
+  let time = 100
+  let calls = 0
+  const service = createCataloguePageSnapshot({
+    apiBase: base, now: () => time, freshMs: 50, staleMs: 500,
+    fetchImpl: async () => {
+      calls++
+      return calls === 1
+        ? json(4, [], { totalPages: 3, total: 120 })
+        : new Response(null, { status: 503 })
+    },
+  })
+  const missing = await service.get('/shop', 4)
+  assert.equal(missing.outOfRange, true)
+  time += 100
+  await assert.rejects(service.get('/shop', 4), /HTTP 503/)
+})
+
 test('rejects malformed, oversized and forged page responses without false product links', async () => {
   const cases = [
     async () => new Response(null, { status: 403 }),
