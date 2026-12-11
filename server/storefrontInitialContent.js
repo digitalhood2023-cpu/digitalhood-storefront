@@ -1,6 +1,7 @@
 import { escapeHtml as esc } from './liteStorefront.js'
 import { getPilotProductContent } from '../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
+import { buildBrowsePageHref, MAX_CATALOGUE_PAGE } from '../shared/browsePagination.js'
 import {
   getStorefrontFeaturedProducts,
   getStorefrontInitialPage,
@@ -37,7 +38,7 @@ function plain(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-function productLinks(page, products) {
+function productLinks(page, products, limit = 6) {
   const links = new Map()
   const candidates = products ?? getStorefrontFeaturedProducts(page.path)
   for (const listing of candidates) {
@@ -46,7 +47,7 @@ function productLinks(page, products) {
     if (!/^[\p{L}\p{N}_-]{1,200}$/u.test(slug)) continue
     const title = getPilotProductContent(slug)?.title || plain(listing.name)
     if (title) links.set(slug, { href: `/product/${encodeURIComponent(slug)}`, label: title })
-    if (links.size >= 6) break
+    if (links.size >= limit) break
   }
   return [...links.values()]
 }
@@ -55,20 +56,42 @@ function linkList(links) {
   return `<ul>${links.map(({ href, label }) => `<li><a href="${esc(href)}">${esc(label)}</a></li>`).join('')}</ul>`
 }
 
-function renderLanding(page, products, pageNumber = 1) {
+function renderLanding(page, products, pageNumber = 1, totalPages = null) {
   const laterPage = Number.isSafeInteger(pageNumber) && pageNumber > 1 && pageNumber <= 1_000_000
-  // Do not repeat first-page featured products in the initial markup for later pages.
-  // The hydrated grid fetches the actual requested catalogue page.
-  const listings = laterPage ? [] : productLinks(page, products)
+  // Products from an authoritative page-specific snapshot are displayed only
+  // for the page requested. Page one keeps its existing static fallback if the
+  // catalogue is unreachable, while later pages never show page-one products.
+  const hasSnapshot = Array.isArray(products)
+  const listings = hasSnapshot
+    ? productLinks(page, products, 48)
+    : laterPage ? [] : productLinks(page)
   const heading = laterPage ? `${page.heading} — Page ${pageNumber}` : page.heading
   const description = laterPage
     ? `${page.description} This is catalogue page ${pageNumber}; browse the product listings below.`
     : page.description
+
+  const validPages = Number.isSafeInteger(totalPages) && totalPages >= 1 && totalPages <= 10_000
+  const initialPagination = validPages && pageNumber <= totalPages
+    ? [
+        pageNumber > 1
+          ? { href: buildBrowsePageHref(page.path, '', pageNumber - 1), label: 'Previous catalogue page' }
+          : null,
+        pageNumber > 1
+          ? { href: page.path, label: 'First catalogue page' }
+          : null,
+        pageNumber < totalPages && pageNumber < MAX_CATALOGUE_PAGE
+          ? { href: buildBrowsePageHref(page.path, '', pageNumber + 1), label: 'Next catalogue page' }
+          : null,
+      ].filter(Boolean)
+    : []
+
   return `<h1>${esc(heading)}</h1><p>${esc(description)}</p>
     <h2>Browse the marketplace</h2>${linkList(page.links)}
-    ${listings.length ? `<h2>Explore products</h2>${linkList(listings)}` : ''}`
+    ${listings.length ? `<h2>${hasSnapshot ? 'Products on this page' : 'Explore products'}</h2>${linkList(listings)}` : ''}
+    ${initialPagination.length
+      ? `<nav aria-label="Catalogue pagination">${linkList(initialPagination)}</nav>`
+      : ''}`
 }
-
 function renderSellerDirectory(page, sellers) {
   const directory = sellers.length ? `<h2>Seller directory</h2><ul>${sellers.map(({ key, storeName, tagline }) =>
     `<li><a href="/seller/${encodeURIComponent(key)}">${esc(storeName)}</a>${tagline ? ` <span>${esc(tagline)}</span>` : ''}</li>`).join('')}</ul>` : ''
@@ -95,7 +118,7 @@ function renderProduct(product) {
     ${category.length ? `<h2>Browse the category</h2>${linkList(category)}` : ''}</div></div>`
 }
 
-export function injectStorefrontInitialContent(html, pathname, { product, products, sellers, pageNumber = 1 } = {}) {
+export function injectStorefrontInitialContent(html, pathname, { product, products, sellers, pageNumber = 1, totalPages = null } = {}) {
   const page = getStorefrontInitialPage(pathname)
   const isProduct = /^\/product\/[^/]+\/?$/.test(pathname) && plain(product?.name)
   if (!page && !isProduct) return html
@@ -105,7 +128,7 @@ export function injectStorefrontInitialContent(html, pathname, { product, produc
     ? `\n<script id="${storefrontSellerPreloadId}" type="application/json">${JSON.stringify(sellerDirectory).replace(/</g, '\\u003c')}</script>`
     : ''
   const main = sellerDirectory ? renderSellerDirectory(page, sellerDirectory)
-    : page ? renderLanding(page, products, pageNumber) : renderProduct(product)
+    : page ? renderLanding(page, products, pageNumber, totalPages) : renderProduct(product)
   const content = `<div class="dh-initial" data-dh-initial>
     <header><a href="/">DigitalHood Marketplace</a><nav aria-label="Storefront"><a href="/shop">Shop</a><a href="/categories">Categories</a><a href="${esc(litePath)}">Low-data catalogue</a></nav></header>
     <main id="main-content">${main}</main>
