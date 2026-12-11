@@ -125,3 +125,39 @@ test('later catalogue pages have unique initial headings without duplicated page
   assert.match(later, /<h2>Browse the marketplace<\/h2>/)
   assert.equal([...later.matchAll(/<h1>/g)].length, 1)
 })
+
+
+test('server HTML contains only the actual requested page-two product links and crawlable page transitions', () => {
+  const html = injectStorefrontInitialContent(template, '/category/pc-laptops', {
+    pageNumber: 2, totalPages: 3,
+    products: [
+      { id: 991, slug: 'laptop-page-two', name: 'Page two laptop <16GB>' },
+      { id: 992, slug: 'laptop-page-two-b', name: 'Laptop & adapter' },
+      { id: 6317, slug: 'alias-hidden', name: 'Test item by ID' },
+      { id: 993, slug: 'bad/slug', name: 'Bad link' },
+    ],
+  })
+  assert.match(html, /<h1>Laptops &amp; computers — Page 2<\/h1>/)
+  assert.match(html, /<h2>Products on this page<\/h2>/)
+  assert.match(html, /<a href="\/product\/laptop-page-two">Page two laptop &lt;16GB&gt;<\/a>/)
+  assert.match(html, /<a href="\/product\/laptop-page-two-b">Laptop &amp; adapter<\/a>/)
+  assert.match(html, /<nav aria-label="Catalogue pagination">/)
+  assert.match(html, /<a href="\/category\/pc-laptops\?page=3">Next catalogue page<\/a>/)
+  assert.match(html, /<a href="\/category\/pc-laptops">Previous catalogue page<\/a>/)
+  assert.doesNotMatch(html, /Test item by ID|alias-hidden|bad\/slug|apple-usb-c-20w|<script>alert/)
+  assert.equal([...html.matchAll(/<h1>/g)].length, 1)
+})
+
+test('page one links to page two only with a verified multi-page snapshot', () => {
+  const first = injectStorefrontInitialContent(template, '/shop', {
+    pageNumber: 1, totalPages: 3,
+    products: [{ id: 1, slug: 'first-page-cable', name: 'Cable on first page' }],
+  })
+  assert.match(first, /href="\/shop\?page=2">Next catalogue page<\/a>/)
+  assert.match(first, /href="\/product\/first-page-cable">Cable on first page<\/a>/)
+  const fallback = injectStorefrontInitialContent(template, '/shop')
+  assert.doesNotMatch(fallback, /Next catalogue page/)
+  assert.match(fallback, /Explore products/)
+  const emptyPage = injectStorefrontInitialContent(template, '/shop', { pageNumber: 9, totalPages: 3, products: [] })
+  assert.doesNotMatch(emptyPage, /Explore products|Products on this page|Next catalogue page/)
+})
