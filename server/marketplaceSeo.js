@@ -35,7 +35,9 @@ const ALIASES = {
 
 const NOINDEX = [
   '/cart', '/checkout', '/wishlist', '/recently-viewed', '/track-order',
-  '/account', '/login', '/register', '/orders', '/support/track', '/sitemap', '/blog',
+  '/account', '/login', '/register', '/forgot-password', '/reset-password',
+  '/order-complete', '/seller-feedback', '/seller-resolutions', '/visual-search',
+  '/orders', '/support/track', '/sitemap', '/blog',
 ]
 
 const esc = (value) => String(value || '')
