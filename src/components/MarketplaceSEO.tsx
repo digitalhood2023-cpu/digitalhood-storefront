@@ -426,16 +426,17 @@ export default function MarketplaceSEO() {
     if (storefrontPage) {
       const browseSeo = getBrowseQuerySeo(path, location.search)
       const indexablePage = browseSeo?.indexablePage === true
+      const browsePageNumber = browseSeo?.page ?? 1
       const canonicalPath = browseSeo?.canonicalPath || path
       const pageName = indexablePage
-        ? `${storefrontPage.heading} — Page ${browseSeo.page}`
+        ? `${storefrontPage.heading} — Page ${browsePageNumber}`
         : storefrontPage.heading
       return {
         title: indexablePage
-          ? `${storefrontPage.title} — Page ${browseSeo.page}`
+          ? `${storefrontPage.title} — Page ${browsePageNumber}`
           : storefrontPage.title,
         description: indexablePage
-          ? `${storefrontPage.description} Browse page ${browseSeo.page} of the catalogue.`
+          ? `${storefrontPage.description} Browse page ${browsePageNumber} of the catalogue.`
           : storefrontPage.description,
         path: canonicalPath,
         noindex: browseSeo?.noindex || false,
