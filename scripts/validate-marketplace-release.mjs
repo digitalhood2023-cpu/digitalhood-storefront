@@ -34,6 +34,9 @@ const brandMark = read('src/components/DigitalHoodMark.tsx')
 const homeHero = read('src/sections/Hero.tsx')
 const homeCategories = read('src/sections/Categories.tsx')
 const home = read('src/pages/Home.tsx')
+const homeFeatures = read('src/sections/Features.tsx')
+const aboutCopy = read('src/pages/seo/AboutUsPage.tsx')
+const homeStaticData = read('src/data/products.ts')
 const homeDiscovery = read('src/lib/homeDiscovery.ts')
 const productShowcase = read('src/sections/ProductShowcase.tsx')
 const flashSale = read('src/sections/FlashSale.tsx')
@@ -142,6 +145,18 @@ assert(
     productShowcase.includes("eventKey: 'recommendation_click'") &&
     flashSale.includes("strategy: 'flash-sale'"),
   'homepage shelves must come from one compact non-blocking discovery response with consent-aware recommendation measurements'
+)
+
+assert(
+  !home.includes('<Testimonials />') &&
+    !homeFeatures.includes("title: 'Free Delivery'") &&
+    !homeFeatures.includes('100% authentic products or money back') &&
+    !homeFeatures.includes('24/7 Support') &&
+    !homeStaticData.includes("title: 'Free Delivery'") &&
+    !aboutCopy.includes('10K+') &&
+    !aboutCopy.includes('Free delivery on orders over K500 nationwide') &&
+    !aboutCopy.includes('All products come with manufacturer warranty'),
+  'public marketing pages must not claim unverified testimonials, universal delivery, warranties or customer counts'
 )
 
 const summaryIndex = checkout.indexOf('Order Summary')
