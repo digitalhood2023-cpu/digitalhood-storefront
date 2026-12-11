@@ -10,6 +10,11 @@ test('new guest checkouts and new saved-address forms never invent Lusaka', () =
   assert.match(checkout, /city: address\.city \|\| '',\s*province: address\.province \|\| ''/)
   assert.doesNotMatch(checkout, /city: (?:current\.city \|\| |address\.city \|\| )?'Lusaka'/)
   assert.doesNotMatch(checkout, /province: (?:current\.province \|\| |address\.province \|\| )?'Lusaka'/)
+  // Do not backfill missing signed-in destinations with a guessed city.
+  assert.doesNotMatch(checkout, /(?:city|province):[\\s\\S]{0,160}\\|\\| 'Lusaka'/)
+  assert.match(checkout, /city: defaultSavedAddress\\.city \\|\\| '',\\s*province: defaultSavedAddress\\.province \\|\\| ''/)
+  assert.match(checkout, /city: current\\.city \\|\\| legacyShipping\\.city \\|\\| legacyBilling\\.city \\|\\| ''/)
+  assert.match(checkout, /province: current\\.province \\|\\| legacyShipping\\.province \\|\\| legacyBilling\\.province \\|\\| ''/)
 })
 
 test('delivery location must be known before checkout displays a fee or mounts card payment', () => {
