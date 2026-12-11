@@ -1,0 +1,37 @@
+name: Read-only production SEO smoke audit
+
+on:
+  push:
+    branches:
+      - audit/live-storefront-2026-12-11
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Inspect public route responses only
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base='https://store.digitalhood.info';
+          const paths=['/','/category/screen-protectors','/category/chargers-2','/category/games','/category/macbook','/lite/product/paypal-trial','/lite/product/tesyt-prodoct','/sitemap.xml'];
+          const find=(html,re)=>html.match(re)?.[1]?.replace(/\s+/g,' ').trim().slice(0,170)||null;
+          for (const path of paths) {
+            try {
+              const start=Date.now();
+              const res=await fetch(base+path,{redirect:'follow',signal:AbortSignal.timeout(12000),headers:{'Accept':'text/html,application/xml;q=0.8','User-Agent':'DigitalHood-public-release-qa/1.0'}});
+              const html=(await res.text()).slice(0,700000);
+              const title=find(html,/<title[^>]*>([\s\S]*?)<\/title>/i);
+              const robots=find(html,/<meta\s+name=["']robots["']\s+content=["']([^"']+)/i);
+              const canonical=find(html,/<link\s+rel=["']canonical["']\s+href=["']([^"']+)/i);
+              const h1=find(html,/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+              console.log(JSON.stringify({path,status:res.status,finalHost:new URL(res.url).hostname,ms:Date.now()-start,title,robots,xRobots:res.headers.get('x-robots-tag'),canonical,h1,sitemap:html.includes('<urlset')}));
+            } catch(error) {
+              console.log(JSON.stringify({path,check:'inconclusive',reason:String(error?.message||error).slice(0,160)}));
+            }
+          }
+          NODE
