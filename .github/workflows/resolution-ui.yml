@@ -13,6 +13,7 @@ on:
       - 'config/product-template.json'
       - 'config/services.json'
       - 'scripts/check-service-pages-ui.cjs'
+      - 'scripts/check-shop-pagination-ui.cjs'
       - '.github/workflows/resolution-ui.yml'
 
 permissions:
@@ -63,6 +64,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-product-template-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-product-chat-drawer-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-service-pages-ui.cjs
+          NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-shop-pagination-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-ai-evidence-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-ai-chat-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-variation-review-ui.cjs
