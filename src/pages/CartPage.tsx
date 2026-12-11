@@ -131,7 +131,7 @@ function getCartStoreInfo(item: CartPageItem) {
     verified: Boolean(item.sellerVerified || isDigitalHood),
     avatarUrl: item.sellerAvatarUrl || (isDigitalHood ? '/logo.jpg' : ''),
     initials: getStoreInitials(storeName),
-    feedbackText: item.sellerFeedbackText || (isDigitalHood ? '100% positive' : 'New seller'),
+    feedbackText: item.sellerFeedbackText || 'Feedback not available',
   }
 }
 
