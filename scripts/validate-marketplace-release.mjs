@@ -42,8 +42,8 @@ assert(
     !cartPage.includes('getShippingDetails(') &&
     !cartPage.includes('shipping.countdown') &&
     !cartPage.includes('estimatedTotal') &&
-    productPage.includes('Delivery charge confirmed at checkout') &&
-    productPage.includes('Delivery timing confirmed at checkout') &&
+    productPage.includes('Delivery charge calculated at checkout') &&
+    productPage.includes('Delivery timing estimated at checkout') &&
     !productPage.includes('getShippingDetails(') &&
     !productPage.includes('shipping.countdown') &&
     deliveryCalculator.includes('subtotal >= 499 ? 0 : isLusaka ? 30 : 50;') &&
