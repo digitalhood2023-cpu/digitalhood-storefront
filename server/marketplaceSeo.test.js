@@ -47,3 +47,24 @@ test('marks known test records noindex without a lookup or product graph', async
   }
   assert.equal(fetch.mock.callCount(), 0)
 })
+
+test('supplier shortcodes and double-encoded text cannot leak into Product SEO metadata', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('/api/public/storefront-hosts/')) return new Response(null, { status: 404 })
+    return Response.json({ product: {
+      id: 93451, slug: 'clear-case-test-fixture',
+      name: 'Clear &amp;amp; Flexible Case [xlmodel]-[photo]-[0000]',
+      shortDescription: '<p>Fits iPhone &amp; Android [xlmodel]-[photo]-[0000]</p>',
+      status: 'publish', price: '25', stock_status: 'instock', sellerKey: 'digitalhood',
+    } })
+  })
+
+  const seo = await buildServerSeo('/product/clear-case-test-fixture')
+  assert.equal(seo.title, 'Clear & Flexible Case')
+  assert.equal(seo.description, 'Fits iPhone & Android')
+  assert.equal(seo.graph[0].name, 'Clear & Flexible Case')
+  assert.equal(seo.graph[0].description, 'Fits iPhone & Android')
+  const markup = injectSeo('<head></head>', seo)
+  assert.match(markup, /<title>Clear &amp; Flexible Case \| DigitalHood<\/title>/)
+  assert.doesNotMatch(markup, /xlmodel|\[photo\]|\[0000\]|&amp;amp;/i)
+})
