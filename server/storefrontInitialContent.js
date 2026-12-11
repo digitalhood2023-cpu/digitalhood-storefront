@@ -55,9 +55,16 @@ function linkList(links) {
   return `<ul>${links.map(({ href, label }) => `<li><a href="${esc(href)}">${esc(label)}</a></li>`).join('')}</ul>`
 }
 
-function renderLanding(page, products) {
-  const listings = productLinks(page, products)
-  return `<h1>${esc(page.heading)}</h1><p>${esc(page.description)}</p>
+function renderLanding(page, products, pageNumber = 1) {
+  const laterPage = Number.isSafeInteger(pageNumber) && pageNumber > 1 && pageNumber <= 1_000_000
+  // Do not repeat first-page featured products in the initial markup for later pages.
+  // The hydrated grid fetches the actual requested catalogue page.
+  const listings = laterPage ? [] : productLinks(page, products)
+  const heading = laterPage ? `${page.heading} — Page ${pageNumber}` : page.heading
+  const description = laterPage
+    ? `${page.description} This is catalogue page ${pageNumber}; browse the product listings below.`
+    : page.description
+  return `<h1>${esc(heading)}</h1><p>${esc(description)}</p>
     <h2>Browse the marketplace</h2>${linkList(page.links)}
     ${listings.length ? `<h2>Explore products</h2>${linkList(listings)}` : ''}`
 }
@@ -88,7 +95,7 @@ function renderProduct(product) {
     ${category.length ? `<h2>Browse the category</h2>${linkList(category)}` : ''}</div></div>`
 }
 
-export function injectStorefrontInitialContent(html, pathname, { product, products, sellers } = {}) {
+export function injectStorefrontInitialContent(html, pathname, { product, products, sellers, pageNumber = 1 } = {}) {
   const page = getStorefrontInitialPage(pathname)
   const isProduct = /^\/product\/[^/]+\/?$/.test(pathname) && plain(product?.name)
   if (!page && !isProduct) return html
@@ -98,7 +105,7 @@ export function injectStorefrontInitialContent(html, pathname, { product, produc
     ? `\n<script id="${storefrontSellerPreloadId}" type="application/json">${JSON.stringify(sellerDirectory).replace(/</g, '\\u003c')}</script>`
     : ''
   const main = sellerDirectory ? renderSellerDirectory(page, sellerDirectory)
-    : page ? renderLanding(page, products) : renderProduct(product)
+    : page ? renderLanding(page, products, pageNumber) : renderProduct(product)
   const content = `<div class="dh-initial" data-dh-initial>
     <header><a href="/">DigitalHood Marketplace</a><nav aria-label="Storefront"><a href="/shop">Shop</a><a href="/categories">Categories</a><a href="${esc(litePath)}">Low-data catalogue</a></nav></header>
     <main id="main-content">${main}</main>

@@ -114,3 +114,14 @@ test('audited category routes use dedicated SEO metadata and crawlable initial l
     assert.ok(page.links.every(({ href }) => href !== path), `${path}: no self-referencing category links`)
   }
 })
+
+
+test('later catalogue pages have unique initial headings without duplicated page-one featured links', () => {
+  const normal = injectStorefrontInitialContent(template, '/category/laptop-charger')
+  const later = injectStorefrontInitialContent(template, '/category/laptop-charger', { pageNumber: 2 })
+  assert.match(normal, /<h1>Laptop chargers<\/h1>/)
+  assert.match(later, /<h1>Laptop chargers — Page 2<\/h1>/)
+  assert.doesNotMatch(later, /<h2>Explore products<\/h2>/)
+  assert.match(later, /<h2>Browse the marketplace<\/h2>/)
+  assert.equal([...later.matchAll(/<h1>/g)].length, 1)
+})

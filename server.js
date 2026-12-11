@@ -20,6 +20,7 @@ import { createGoogleMerchantFeedService } from './server/googleMerchantFeed.js'
 import { createHomeDiscoveryService } from './server/homeDiscovery.js';
 import { createSitemapService, SITEMAP_RETRY_AFTER_SECONDS } from './server/sitemap.js';
 import { injectStorefrontInitialContent } from './server/storefrontInitialContent.js';
+import { getBrowseQuerySeo, readNavigableBrowsePage } from './shared/browsePagination.js';
 import { createSellerDirectorySnapshot, SELLER_DIRECTORY_RETRY_SECONDS } from './server/sellerDirectorySnapshot.js';
 
 const app = express();
@@ -538,7 +539,10 @@ app.use(async (req, res) => {
       return res.type('html').send(html);
     }
 
-    const seo = await buildServerSeo(req.path);
+    // Request query is used only for bounded catalogue pagination metadata.
+    // Search/filter result URLs remain noindex and are never cached as canonical.
+    const requestedSearch = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    const seo = await buildServerSeo(req.path, { search: requestedSearch });
     let sellers;
     if (seo.path === '/shops') {
       try {
@@ -549,7 +553,7 @@ app.use(async (req, res) => {
       }
     }
     let html = injectSeo(await getIndexHtml(distDir), seo);
-    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers });
+    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers, pageNumber: readNavigableBrowsePage(new URLSearchParams(requestedSearch).get('page')) || 1 });
     if (seo.path === '/sell') html = injectSellLandingContent(html, await getSellLandingStyles(distDir));
     html = injectPublicSupport(html, req.path);
     if (findService(req.path) || findServiceRequest(req.path)) html = injectServiceContent(html,req.path,await getServiceStyles(distDir));

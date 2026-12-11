@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -20,6 +20,7 @@ import {
 import Header from '@/sections/Header';
 import RecentlyViewed from '@/sections/RecentlyViewed';
 import { useBackButtonDismiss } from '@/hooks/useBackButtonDismiss';
+import { buildBrowsePageHref, readNavigableBrowsePage } from '../../shared/browsePagination.js';
 import { getImageSrcSet, getOptimizedImageUrl } from '@/lib/images'
 import {
   advanceProductImageFallback,
@@ -375,15 +376,7 @@ export default function ShopPage() {
       ).toLowerCase()
     );
 
-  const pageFromUrl =
-    Math.max(
-      1,
-      Number(
-        searchParams.get(
-          'page'
-        ) || '1'
-      ) || 1
-    );
+  const pageFromUrl = readNavigableBrowsePage(searchParams.get('page')) ?? 1;
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -712,10 +705,12 @@ export default function ShopPage() {
       return;
     }
 
+    // Category IDs arrive asynchronously after the URL has already specified
+    // the catalogue category and page. Do not reset ?page=2 to page one when
+    // the category list finishes loading.
     setPage(1);
   }, [
     searchQuery,
-    selectedCategoryId,
     appliedMinPrice,
     appliedMaxPrice,
     selectedStorage,
@@ -1244,15 +1239,11 @@ export default function ShopPage() {
     );
   };
 
-  const goToPreviousPage = () => {
-    goToShopPage(page - 1);
-  };
-
-  const goToNextPage = () => {
-    goToShopPage(page + 1);
-  };
-
-  const goToPage = (nextPage: number) => {
+  const handlePaginationLink = (event: MouseEvent<HTMLAnchorElement>, nextPage: number) => {
+    // Preserve native new-tab, copy-link and keyboard browser behavior.
+    // A normal click uses our existing client-side state and scroll handling.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
     goToShopPage(nextPage);
   };
 
@@ -1554,6 +1545,7 @@ export default function ShopPage() {
               : searchQuery
                 ? `Search results for ${searchQuery}`
                 : 'Shop products'}
+            {page > 1 ? ` — Page ${page}` : ''}
           </h1>
 
           <nav
@@ -2153,36 +2145,48 @@ export default function ShopPage() {
                       <span className="text-dh-primary">{totalPages}</span>
                     </p>
 
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <Button
-                        variant="outline"
-                        disabled={page === 1 || isLoading}
-                        onClick={goToPreviousPage}
-                        className="rounded-full"
-                      >
-                        <ChevronLeft className="mr-2 h-4 w-4" />
-                        Previous
-                      </Button>
+                    <nav aria-label="Catalogue product pages" className="flex flex-wrap items-center justify-center gap-2">
+                      {page === 1 || isLoading ? (
+                        <span aria-disabled="true" className="inline-flex h-10 items-center rounded-full border border-dh-light-gray bg-gray-100 px-4 text-sm font-semibold text-dh-dark-gray/60">
+                          <ChevronLeft className="mr-2 h-4 w-4" />
+                          Previous
+                        </span>
+                      ) : (
+                        <Link
+                          to={buildBrowsePageHref(location.pathname, location.search, page - 1)}
+                          rel="prev"
+                          onClick={(event) => handlePaginationLink(event, page - 1)}
+                          className="inline-flex h-10 items-center rounded-full border border-dh-light-gray bg-white px-4 text-sm font-semibold text-dh-primary hover:border-dh-primary"
+                        >
+                          <ChevronLeft className="mr-2 h-4 w-4" />
+                          Previous
+                        </Link>
+                      )}
 
                       {getPaginationItems(page, totalPages).map((item) =>
                         typeof item === 'number' ? (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => goToPage(item)}
-                            disabled={isLoading}
-                            className={`flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-bold transition-colors ${
-                              item === page
-                                ? 'bg-dh-primary text-white'
-                                : 'border border-dh-light-gray bg-white text-dh-primary hover:border-dh-primary'
-                            }`}
-                            aria-current={item === page ? 'page' : undefined}
-                          >
-                            {item}
-                          </button>
+                          item === page ? (
+                            <span
+                              key={item}
+                              aria-current="page"
+                              className="flex h-10 min-w-10 items-center justify-center rounded-full bg-dh-primary px-3 text-sm font-bold text-white"
+                            >
+                              {item}
+                            </span>
+                          ) : (
+                            <Link
+                              key={item}
+                              to={buildBrowsePageHref(location.pathname, location.search, item)}
+                              onClick={(event) => handlePaginationLink(event, item)}
+                              className="flex h-10 min-w-10 items-center justify-center rounded-full border border-dh-light-gray bg-white px-3 text-sm font-bold text-dh-primary transition-colors hover:border-dh-primary"
+                            >
+                              {item}
+                            </Link>
+                          )
                         ) : (
                           <span
                             key={item}
+                            aria-hidden="true"
                             className="flex h-10 min-w-10 items-center justify-center rounded-full px-2 text-sm font-bold text-dh-dark-gray"
                           >
                             ...
@@ -2190,16 +2194,23 @@ export default function ShopPage() {
                         )
                       )}
 
-                      <Button
-                        variant="outline"
-                        disabled={page >= totalPages || isLoading}
-                        onClick={goToNextPage}
-                        className="rounded-full"
-                      >
-                        Next
-                        <ChevronRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </div>
+                      {page >= totalPages || isLoading ? (
+                        <span aria-disabled="true" className="inline-flex h-10 items-center rounded-full border border-dh-light-gray bg-gray-100 px-4 text-sm font-semibold text-dh-dark-gray/60">
+                          Next
+                          <ChevronRight className="ml-2 h-4 w-4" />
+                        </span>
+                      ) : (
+                        <Link
+                          to={buildBrowsePageHref(location.pathname, location.search, page + 1)}
+                          rel="next"
+                          onClick={(event) => handlePaginationLink(event, page + 1)}
+                          className="inline-flex h-10 items-center rounded-full border border-dh-light-gray bg-white px-4 text-sm font-semibold text-dh-primary hover:border-dh-primary"
+                        >
+                          Next
+                          <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                      )}
+                    </nav>
                   </div>
                 </div>
 
