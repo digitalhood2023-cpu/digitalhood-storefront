@@ -315,20 +315,20 @@ async function parseJsonResponse(response: Response) {
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(
+    throw Object.assign(new Error(
       `Server returned non-JSON response. Status: ${
         response.status
       }. Response started with: ${text.slice(0, 120)}`
-    );
+    ), { status: response.status });
   }
 
   if (!response.ok) {
-    throw new Error(
+    throw Object.assign(new Error(
       data?.details ||
         data?.message ||
         data?.error ||
         `Request failed with status ${response.status}`
-    );
+    ), { status: response.status });
   }
 
   return data;
@@ -1285,6 +1285,9 @@ function mapWooProductDetailResponse(detailData: any): WooProduct | null {
   if (!foundProduct || !foundProduct.id) return null;
 
   const product = mapWooProduct(foundProduct);
+
+  // Keep numeric and alternate-slug product routes aligned with public browse visibility.
+  if (isTestCatalogueListing(product)) return null;
 
   if (!isMarketplaceProductAvailable(product)) {
     throw new Error(
