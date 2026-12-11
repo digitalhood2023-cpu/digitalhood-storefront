@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildBrowsePageHref, getBrowseQuerySeo, readBrowsePage } from '../shared/browsePagination.js'
+import { buildBrowsePageHref, getBrowseQuerySeo, readBrowsePage, readNavigableBrowsePage } from '../shared/browsePagination.js'
 
 test('valid canonical pages are well-defined and cannot be forged from decimals or huge values', () => {
   for (const [input, expected] of [[null, 1], ['', 1], ['1', 1], ['2', 2], ['1000', 1000], ['0', null], ['2.5', null], ['1e3', null], ['9999', null], ['-1', null], ['02', null], ['Infinity', null]]) {
@@ -34,6 +34,8 @@ test('pagination links are real URLs that preserve selected filters without dupl
   assert.equal(buildBrowsePageHref('/category/iphone', '?sort=newest&page=2&colour=black', 3), '/category/iphone?sort=newest&colour=black&page=3')
   assert.equal(buildBrowsePageHref('/shop', '?q=charger&page=2&page=8', 1), '/shop?q=charger')
   assert.equal(buildBrowsePageHref('/shop', '', 2), '/shop?page=2')
+  assert.equal(readNavigableBrowsePage('1001'), 1001)
+  assert.equal(readBrowsePage('1001'), null)
   assert.equal(buildBrowsePageHref('/shop', '', 1001), '/shop?page=1001')
   assert.throws(() => buildBrowsePageHref('/shop', '', 1_000_001), RangeError)
 })
