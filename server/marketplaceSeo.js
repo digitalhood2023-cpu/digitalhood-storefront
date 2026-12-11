@@ -174,7 +174,7 @@ async function productSeo(slug, options = {}) {
   const path = `/product/${encodeURIComponent(canonicalSlug)}`
   const canonicalUrl = options.canonicalUrl || absolute(path)
   if (isTestCatalogueListing({ id: product.id, slug: canonicalSlug })) {
-    return { ...base(path), title: text(product.name), canonicalUrl, noindex: true }
+    return { ...base(path), title: 'Product unavailable', canonicalUrl, noindex: true, statusCode: 404 }
   }
 
   const pilot = getPilotProductContent(canonicalSlug)
@@ -225,7 +225,7 @@ export async function buildServerSeo(pathname, options = {}) {
   if (product) {
     const slug = decode(product[1])
     if (isTestCatalogueListing({ id: slug, slug })) {
-      return { ...base(path), canonicalUrl: options.canonicalUrl, noindex: true }
+      return { ...base(path), title: 'Product unavailable', canonicalUrl: options.canonicalUrl, noindex: true, statusCode: 404 }
     }
     const seo = slug ? await productSeo(slug, options) : null
     return seo || { ...base(path), title: 'Product unavailable', canonicalUrl: options.canonicalUrl, noindex: true, statusCode: 404 }
