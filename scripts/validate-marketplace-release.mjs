@@ -31,7 +31,26 @@ for (const sourcePath of feedbackFallbackPaths) {
   )
 }
 
+const cartPage = read('src/pages/CartPage.tsx')
+const productPage = read('src/pages/ProductPage.tsx')
+const deliveryCalculator = read('src/lib/shipping.ts')
 const checkout = read('src/pages/CheckoutPage.tsx')
+assert(
+  cartPage.includes('Calculated at checkout') &&
+    cartPage.includes('Delivery charge and timing') &&
+    cartPage.includes('<span>Items subtotal</span>') &&
+    !cartPage.includes('getShippingDetails(') &&
+    !cartPage.includes('shipping.countdown') &&
+    !cartPage.includes('estimatedTotal') &&
+    productPage.includes('Delivery charge confirmed at checkout') &&
+    productPage.includes('Delivery timing confirmed at checkout') &&
+    !productPage.includes('getShippingDetails(') &&
+    !productPage.includes('shipping.countdown') &&
+    deliveryCalculator.includes('subtotal >= 499 ? 0 : isLusaka ? 30 : 50;') &&
+    checkout.includes('getShippingDetails({') &&
+    checkout.includes('shippingLines: ['),
+  'locationless product and cart must not promise the Lusaka delivery quote; authoritative checkout formula stays intact'
+)
 const overlay = read('src/components/checkout/CheckoutProgressOverlay.tsx')
 const stripe = read('src/components/payments/StripeCheckoutForm.tsx')
 const lencoApi = read('src/api/lenco.ts')
