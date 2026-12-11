@@ -301,3 +301,20 @@ test('serves the last good feed when a refresh fails', async () => {
   assert.equal(stale.cacheStatus, 'STALE')
   assert.equal(stale.xml, first.xml)
 })
+
+test('merchant feed text matches cleaned website copy rather than supplier placeholders', () => {
+  const result = normalizeMerchantProduct(product({
+    name: 'Clear &amp;amp; Flexible Case [xlmodel]-[photo]-[0000]',
+    slug: 'clear-case-fixture',
+    short_description: '<p>Fits iPhone &amp; Android [xlmodel]-[photo]-[0000]</p>',
+  }))
+  assert.equal(result.product.title, 'Clear & Flexible Case')
+  assert.equal(result.product.description, 'Fits iPhone & Android')
+  const feed = buildGoogleMerchantFeed([product({
+    name: 'Clear &amp;amp; Flexible Case [xlmodel]-[photo]-[0000]',
+    slug: 'clear-case-fixture',
+    short_description: '<p>Fits iPhone &amp; Android [xlmodel]-[photo]-[0000]</p>',
+  })])
+  assert.match(feed.xml, /Clear &amp; Flexible Case/)
+  assert.doesNotMatch(feed.xml, /xlmodel|\[photo\]|\[0000\]|&amp;amp;/i)
+})
