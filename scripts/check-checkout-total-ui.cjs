@@ -106,7 +106,8 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
     await page.waitForFunction(() =>
       JSON.parse(localStorage.getItem('digitalhood-cart') || '{}')?.state?.items?.some(item => item.productId === 90110)
     )
-    await page.locator('a[href="/cart"]').first().click()
+    await page.getByRole('button', { name: 'Open cart' }).first().click()
+    await page.getByRole('link', { name: 'View cart', exact: true }).click()
     await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor()
     await page.getByRole('button', { name: /Checkout 1 selected/ }).click()
     await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor({ timeout: 15000 }).catch(async () => {
