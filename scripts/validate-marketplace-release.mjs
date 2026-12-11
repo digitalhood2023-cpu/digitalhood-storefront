@@ -15,6 +15,22 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(`Marketplace release contract failed: ${message}`)
 }
 
+const feedbackFallbackPaths = [
+  'src/store/cartStore.ts',
+  'src/pages/CheckoutPage.tsx',
+  'src/pages/CartPage.tsx',
+  'src/pages/ShopPage.tsx',
+  'src/sections/ProductShowcase.tsx',
+  'src/features/cart/CartDrawer.tsx',
+]
+for (const sourcePath of feedbackFallbackPaths) {
+  const content = read(sourcePath)
+  assert(
+    !content.includes("'100% positive'") && content.includes("'Feedback not available'"),
+    `seller feedback in ${sourcePath} must not fabricate 100% positive ratings`
+  )
+}
+
 const checkout = read('src/pages/CheckoutPage.tsx')
 const overlay = read('src/components/checkout/CheckoutProgressOverlay.tsx')
 const stripe = read('src/components/payments/StripeCheckoutForm.tsx')
