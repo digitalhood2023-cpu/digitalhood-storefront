@@ -44,6 +44,11 @@ async function main(){
         const choose=async name=>page.getByRole('button',{name,exact:true}).click()
         const mainPhoto=page.getByRole('img',{name:title,exact:true}).first()
         await page.getByRole('button',{name:'Phone A',exact:true}).waitFor()
+        // No location has been entered on the product page. Do not fabricate
+        // Lusaka fees or a same-day delivery guarantee for a buyer elsewhere.
+        await page.getByText('Delivery charge confirmed at checkout',{exact:true}).waitFor()
+        await page.getByText('Delivery timing confirmed at checkout',{exact:true}).waitFor()
+        assert.doesNotMatch(await page.locator('.dh-product-offer').innerText().catch(()=>''), /same-day|\+ free shipping|\+ K30\.00 shipping/i)
         assert.equal(await add.isDisabled(),true)
         await choose('Phone A');await choose('128GB');assert.equal(await add.isDisabled(),true)
         await choose('Black');await price.getByText('K1,000.00',{exact:true}).waitFor()
@@ -70,6 +75,16 @@ async function main(){
         })
         for(const item of contrast)assert.ok(item.ratio>=4.5,JSON.stringify({theme,item}))
         await page.screenshot({path:path.join(output,theme+'-'+width+'.png'),fullPage:true})
+        // Keep the selected fixture items and navigate to the actual CartPage.
+        // The delivery address has not been chosen, even though the test uses
+        // a default Lusaka device locale.
+        await page.goto(origin+'/cart')
+        await page.getByRole('heading',{name:'Selected order'}).waitFor()
+        await page.getByText('Calculated at checkout',{exact:true}).waitFor()
+        await page.getByText('Delivery charge and timing',{exact:true}).waitFor()
+        await page.getByText('Items subtotal',{exact:true}).waitFor()
+        const cartSummary=await page.locator('aside').innerText()
+        assert.doesNotMatch(cartSummary,/same-day|free shipping|K30\.00|estimated total|same-day delivery cutoff/i)
         assert.deepEqual(errors,[]);assert.deepEqual(mutations,[],'fixture cart must not place orders or change stock')
         results.push({theme,width,exactPricePhoto:true,incompatibleChoiceCleared:true,distinctCartIdentity:true,commerceMutations:0})
       }catch(error){await page.screenshot({path:path.join(output,theme+'-'+width+'-failure.png'),fullPage:true});console.error(JSON.stringify({errors,body:(await page.locator('body').innerText()).slice(-5000)}));throw error}
