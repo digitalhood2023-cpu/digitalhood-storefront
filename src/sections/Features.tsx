@@ -8,14 +8,14 @@ gsap.registerPlugin(ScrollTrigger);
 const features = [
   {
     icon: Truck,
-    title: 'Free Delivery',
-    description: 'On orders over K500 across Zambia',
+    title: 'Delivery Options',
+    description: 'Review delivery costs and timing at checkout',
     color: 'from-blue-500 to-blue-600',
   },
   {
     icon: Shield,
-    title: 'Quality Guarantee',
-    description: '100% authentic products or money back',
+    title: 'Shop With Clarity',
+    description: 'Check each item\'s condition and seller terms',
     color: 'from-green-500 to-green-600',
   },
   {
@@ -26,8 +26,8 @@ const features = [
   },
   {
     icon: Headphones,
-    title: '24/7 Support',
-    description: 'Always here to help you',
+    title: 'Customer Support',
+    description: 'Help with orders, returns and account questions',
     color: 'from-orange-500 to-orange-600',
   },
 ];
