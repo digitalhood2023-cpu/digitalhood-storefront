@@ -10,6 +10,8 @@ const assert = (condition, message) => {
 const app = read('src/App.tsx')
 const seo = read('src/components/SEO.tsx')
 const marketplaceSeo = read('src/components/MarketplaceSEO.tsx')
+const catalogueClient = read('src/lib/woocommerce.ts')
+const sellerClient = read('src/api/publicSellers.ts')
 const structuredData = read('src/lib/structuredData.ts')
 const indexHtml = read('index.html')
 const sitemap = read('public/sitemap.xml')
@@ -25,6 +27,21 @@ assert(seo.includes('noindex,nofollow'), 'SEO component must support noindex pag
 assert(marketplaceSeo.includes("'/checkout'"), 'checkout must be classified as noindex')
 assert(marketplaceSeo.includes("'/account'"), 'account routes must be classified as noindex')
 assert(marketplaceSeo.includes('buildProductSchema'), 'product schema must be route-aware')
+const leanDetailMapper = catalogueClient.slice(
+  catalogueClient.indexOf('function mapWooProductDetailResponse('),
+  catalogueClient.indexOf('export async function fetchWooProductBySlug(')
+)
+assert(
+  leanDetailMapper.includes('isTestCatalogueListing(product)'),
+  'lean public product-detail lookup must block test fixtures after resolving numeric IDs or alternate slugs'
+)
+assert(
+  catalogueClient.includes('{ status: response.status }') &&
+    sellerClient.includes('{ status: response.status }') &&
+    marketplaceSeo.includes('isConfirmedNotFound(error)'),
+  'missing product/seller SEO must distinguish authoritative 404/410 from temporary network and WAF errors'
+)
+
 assert(structuredData.includes("'@type': 'OnlineStore'"), 'homepage must identify the online store')
 assert(structuredData.includes("'@type': 'Product'"), 'product schema builder is missing')
 assert(structuredData.includes('priceCurrency: SITE.currency'), 'product offers must use configured currency')
