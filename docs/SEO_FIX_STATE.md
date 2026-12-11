@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | DH-SEO-001 | P0 | 24 audited category URLs had generic initial metadata; some categories became rendered `noindex` with false 'Page not found'. | IN_PR | Storefront / CI, then live HTML + hydrated DOM on /category/screen-protectors, /category/chargers-2, /category/games and a negative-control invalid route. |
 | DH-CAT-002 | P0 | Known test product slugs/IDs may be linked or directly visited in public Lite/product detail routes. | IN_PR | Storefront / browse, direct slug, numeric ID, Lite, Merchant feed, sitemap and checkout handoff; avoid deleting test orders. |
-| DH-CAT-003 | P1 | Supplier shortcode `[xlmodel]-[photo]-[0000]` leaks into imported product content, titles/descriptions/schema in samples; escaped entities and generic descriptions. | OPEN | Import/API + frontend / staged test products and identical clean text in HTML, JSON-LD, search, Lite and feeds. |
+| DH-CAT-003 | P1 | Supplier shortcode `[xlmodel]-[photo]-[0000]` leaks into imported product content, titles/descriptions/schema in samples; escaped entities and generic descriptions. | IN_PR (presentation/feed cleanup; original import data still needs remediation) | Import/API + frontend / staged test products and identical clean text in HTML, JSON-LD, search, Lite and feeds. |
 | DH-CAT-004 | P1 | Misclassification: Screen Protectors included cables/charger; PC/Laptops included an audio receiver. | OPEN | Catalogue merchandiser / review source taxonomy and mapping, correct seller assignments without broad destructive category changes. |
 | DH-CAT-005 | P1 | Public product copy and compatibility/condition/photography inconsistent. | OPEN | Catalogue + sellers / prioritized SKU checklist, accurate model and included items. |
 | DH-POL-006 | P0 | Homepage free-delivery-over-K500 message conflicts with shipping policy. | NEEDS_DECISION | Business/operations / verify checkout calculations, define eligibility, then align pages and checkout. Do not invent a delivery promise. |
@@ -58,7 +58,9 @@
 1. Add 24 dedicated category entries and related links in `shared/storefrontInitialPages.js`; regression tests in `server/storefrontInitialContent.test.js`.
 2. Block public Lite direct access to known test SKUs by slug, ID and normalized API response in `server/liteStorefront.js`; regression tests in `server/liteStorefront.test.js`.
 3. Ensure public product-detail lookup uses the same test-product exclusion in `src/lib/woocommerce.ts`.
-4. This state file.
+4. Normalize known supplier shortcode markers, double-encoded entities, and HTML-to-text fields consistently across server Product SEO, the React product mapper, Lite, and Google Merchant feed; add dedicated server/merchant normalization tests. This is display/feed cleanup only; do not mistake it for editing original WooCommerce data.
+5. Upgrade the `qs` override and package lock to patched 6.16.1 to address GHSA-6pq8-jhm2-2vcw. Verify `npm ci` and `npm audit` with the CI pipeline.
+6. This state file.
 
 **Quality gate:** GitHub Actions storefront verification must succeed at the final PR head. Record the successful run and final merge SHA in the next update. Passing CI alone does not prove the live release is deployed or Google has indexed the corrected pages.
 
@@ -68,6 +70,8 @@
 - [ ] Invalid category does not pretend to be an indexable generic catalogue page.
 - [ ] `/lite/product/paypal-trial`, `/lite/product/tesyt-prodoct`, their numeric IDs and main `/product/` equivalents do not expose purchasable test content.
 - [ ] No genuine public items disappear from category/search/product routes.
+- [ ] Product SEO, Lite pages and Merchant XML display readable titles/descriptions without `[xlmodel]-[photo]-[0000]` or double-encoded entities.
+- [ ] `npm ci`, dependency audit and production build succeed with the `qs` 6.16.1 override and lockfile.
 - [ ] Sitemap includes real intended public categories and products, excludes internal/test fixtures.
 - [ ] Existing purchase, stock, seller, user account and payment flows pass their regression checks.
 - [ ] Re-crawl all intended public URLs; compare dated before/after reports without treating purposeful `noindex` as a defect.
