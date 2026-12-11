@@ -678,10 +678,10 @@ export async function fetchPublicSellerStore(
           .catch(() => ({}))
 
       if (!response.ok) {
-        throw new Error(
+        throw Object.assign(new Error(
           data?.error ||
             'Unable to load seller store.'
-        )
+        ), { status: response.status })
       }
 
       return setTimedCacheValue(
