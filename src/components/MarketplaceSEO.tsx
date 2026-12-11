@@ -16,6 +16,7 @@ import sellContent from '../../config/sell-page.json'
 import { getStorefrontInitialPage } from '../../shared/storefrontInitialPages.js'
 import { getPilotProductContent } from '../../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../../shared/publicCataloguePolicy.js'
+import { isConfirmedNotFound } from '../../shared/responseStatus.js'
 
 const API_BASE_URL =
   import.meta.env.VITE_PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -250,8 +251,10 @@ export default function MarketplaceSEO() {
         const raw = await fetchRawProduct(Number(loadedProduct.id))
         if (!cancelled) setRawProduct(raw)
       })
-      .catch(() => {
-        if (!cancelled) setProductFailed(true)
+      .catch((error) => {
+        // A timeout, rate limit or Cloudflare challenge is not a deleted product.
+        // Preserve valid server-rendered SEO instead of changing robots to noindex.
+        if (!cancelled) setProductFailed(isConfirmedNotFound(error))
       })
 
     return () => {
@@ -269,8 +272,9 @@ export default function MarketplaceSEO() {
       .then((store) => {
         if (!cancelled) setSellerStore(store)
       })
-      .catch(() => {
-        if (!cancelled) setSellerFailed(true)
+      .catch((error) => {
+        // Only a verified 404/410 should become a missing seller for SEO.
+        if (!cancelled) setSellerFailed(isConfirmedNotFound(error))
       })
 
     return () => {
