@@ -42,6 +42,7 @@ test('marks known test records noindex without a lookup or product graph', async
   for (const route of ['/product/paypal-trial', '/product/27769']) {
     const seo = await buildServerSeo(route)
     assert.equal(seo.noindex, true)
+    assert.equal(seo.statusCode, 404, 'known test products must have a genuine missing-resource HTTP status')
     assert.equal(seo.product, undefined)
     assert.deepEqual(seo.graph, [])
   }
@@ -84,4 +85,23 @@ test('account recovery and private utility pages are noindex at initial HTTP ren
     const seo = await buildServerSeo(path)
     assert.equal(seo.noindex, false, path)
   }
+})
+
+test('test identities returned under alternate slugs are also 404 without Product schema', async (t) => {
+  const lookup = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    product: {
+      id: 6317,
+      slug: 'alternate-public-slug',
+      name: 'Temporary item',
+      status: 'publish',
+      stock_status: 'instock',
+      price: '10',
+    },
+  }))
+  const seo = await buildServerSeo('/product/alternate-public-slug')
+  assert.equal(lookup.mock.callCount(), 1)
+  assert.equal(seo.noindex, true)
+  assert.equal(seo.statusCode, 404)
+  assert.deepEqual(seo.graph, [])
+  assert.equal(seo.product, undefined)
 })
