@@ -22,16 +22,16 @@
 - **311** crawled URLs; **179** marked indexable by the crawler and **132** non-indexable. Of the 132, **106** were Lite URLs intentionally excluded from indexing.
 - **34** category URLs in the export; **24** used the generic homepage title and H1 in initial HTML; 10 had dedicated initial metadata.
 - The reported **single 4xx/404** was `/cdn-cgi/l/email-protection` (Cloudflare email obfuscation), not a broken product.
-- Overview export recorded one URL containing a space and two missing-alt image findings, but the export does not identify which sources/images. Obtain the detailed inlinks/image reports before editing.
+- Overview's 'URL contains a space' notice refers to a correctly percent-encoded contact-page query (`subject=Seller%20support`); treat as a crawler review item. Two missing-alt image findings still need detailed source/inlink identification.
 - Semrush site-health baseline **75/100** from 2026-12-07 across 100 pages; separate from the 311-URL crawl and not a post-fix score.
 
 ## Fix register
 
 | ID | Priority | Area / confirmed evidence | State | Owner / validation gate |
 |---|---|---|---|---|
-| DH-SEO-001 | P0 | 24 audited category URLs had generic initial metadata; some categories became rendered `noindex` with false 'Page not found'. | IN_PR | Storefront / CI, then live HTML + hydrated DOM on /category/screen-protectors, /category/chargers-2, /category/games and a negative-control invalid route. |
-| DH-CAT-002 | P0 | Known test product slugs/IDs may be linked or directly visited in public Lite/product detail routes. | IN_PR | Storefront / browse, direct slug, numeric ID, Lite, Merchant feed, sitemap and checkout handoff; avoid deleting test orders. |
-| DH-CAT-003 | P1 | Supplier shortcode `[xlmodel]-[photo]-[0000]` leaks into imported product content, titles/descriptions/schema in samples; escaped entities and generic descriptions. | IN_PR (presentation/feed cleanup; original import data still needs remediation) | Import/API + frontend / staged test products and identical clean text in HTML, JSON-LD, search, Lite and feeds. |
+| DH-SEO-001 | P0 | 24 audited category URLs had generic initial metadata; some categories became rendered `noindex` with false 'Page not found'. | MERGED_UNVERIFIED | Storefront / CI, then live HTML + hydrated DOM on /category/screen-protectors, /category/chargers-2, /category/games and a negative-control invalid route. |
+| DH-CAT-002 | P0 | Known test product slugs/IDs may be linked or directly visited in public Lite/product detail routes. | MERGED_UNVERIFIED | Storefront / browse, direct slug, numeric ID, Lite, Merchant feed, sitemap and checkout handoff; avoid deleting test orders. |
+| DH-CAT-003 | P1 | Supplier shortcode `[xlmodel]-[photo]-[0000]` leaks into imported product content, titles/descriptions/schema in samples; escaped entities and generic descriptions. | MERGED_UNVERIFIED | Import/API + frontend / staged test products and identical clean text in HTML, JSON-LD, search, Lite and feeds. |
 | DH-CAT-004 | P1 | Misclassification: Screen Protectors included cables/charger; PC/Laptops included an audio receiver. | OPEN | Catalogue merchandiser / review source taxonomy and mapping, correct seller assignments without broad destructive category changes. |
 | DH-CAT-005 | P1 | Public product copy and compatibility/condition/photography inconsistent. | OPEN | Catalogue + sellers / prioritized SKU checklist, accurate model and included items. |
 | DH-POL-006 | P0 | Homepage free-delivery-over-K500 message conflicts with shipping policy. | NEEDS_DECISION | Business/operations / verify checkout calculations, define eligibility, then align pages and checkout. Do not invent a delivery promise. |
@@ -41,15 +41,24 @@
 | DH-SEO-010 | P1 | Product schema exists on samples despite Semrush's zero-schema summary. | MONITOR | SEO / Rich Results Test, validated offer price/availability/variant canonical, no duplicate JSON-LD. |
 | DH-SEO-011 | P1 | Broken link observations point to Cloudflare email-protection endpoint. | MONITOR | Infra/SEO / check real browser contact action, crawler user agent, email-obfuscation setting and inlinks. |
 | DH-SEO-012 | P1 | Internal links and pagination depth for indexable catalogue pages; some pages had only one inlink. | OPEN | Storefront/SEO / relevant links with distinct paginated URLs, no incorrect canonical-to-page-one rule. |
-| DH-SEO-013 | P2 | 1 space-containing URL and 2 images missing alt text in crawl overview. | OPEN | Content/SEO / fetch detailed image + inlink exports and correct only identified occurrences. |
+| DH-SEO-013 | P2 | The contact query's `subject=Seller%20support` is already percent-encoded; two missing-image-alt findings still require exact inlink sources. | OPEN (image alt); MONITOR (URL warning) | Content/SEO / fetch detailed image + inlink exports and correct only identified occurrences. |
 | DH-SEO-014 | P2 | Cloudflare robots Content-Signal syntax flagged by crawler; /llms.txt parser notice. | MONITOR | Infra / verify Googlebot access, do not confuse unknown crawler token or llms.txt with core SEO. |
 | DH-SEO-015 | P2 | Warnings: thin copy, duplicate titles, high HTML ratio, low unique links. | OPEN | Content + storefront / fix useful product/category content and taxonomy first, then recrawl. |
 | DH-PERF-016 | P1 | No valid mobile CrUX/Lighthouse baseline from preceding audit (PageSpeed rate-limited). | OPEN | Frontend / LCP <=2.5s, INP <=200ms, CLS <=0.1 at p75 mobile; establish actual baseline. |
 | DH-PAY-017 | P1 | Checkout reliability, duplicate callbacks and idempotent orders have not been independently audited. | OPEN | Payments / staging replay + callback verification; do not assert an incident without evidence. |
 | DH-STOCK-018 | P1 | Inventory authority and POS offline reservation/sync conflicts need integration acceptance tests. | OPEN | Inventory/POS / last-unit and replay tests per location. |
 | DH-OPS-019 | P1 | Delivery, seller SLA, support-case flow and refunds need instrumented customer-journey baseline. | OPEN | Marketplace operations / measurable order-to-delivery and resolution checks. |
-| DH-SEC-020 | P1 | CI dependency audit log mentions a `qs` advisory; CI succeeded, but a security review may still be required. | OPEN | Engineering / verify dependency tree, installed patched versions, production exposure and advisory remediation. |
+| DH-SEC-020 | P1 | CI flagged a `qs` advisory. The override and lock now pin patched 6.16.1; locked install/build passed, but remaining advisories require review. | MERGED_UNVERIFIED (qs patch) | Engineering / verify dependency tree, installed patched versions, production exposure and advisory remediation. |
 | DH-GROW-021 | P2 | Search Console query/page coverage, local SEO and buyer-search tests underdeveloped. | OPEN | SEO/growth / GSC, GA4 and real stocked SKU ranking/checkout funnel evidence. |
+| DH-SEC-022 | P1 | On 2026-12-11, `npm audit --omit=dev --audit-level=critical` still reported **10 vulnerabilities (1 moderate, 9 high)**: body-parser, follow-redirects, http-proxy-middleware, react-router/react-router-dom, ws (through socket.io-client), and zod. Exposure not established by the audit alone. | OPEN | Engineering/security / assess affected production paths, patch compatible releases, rerun locked install/CI/browser acceptance and full high-threshold audit. Avoid blind `npm audit fix --force`. |
+
+## Merge checkpoint — 2026-12-11
+
+- **PR #77 merged into main** as squash commit `6b2d5383da85a138e6945988d6b94d04eb181d2e`, from tested head `fbfb0ed6b5c978a0b76f5645bb6df705f546ab8d`.
+- **Storefront verification:** [GitHub Actions run 48710090754](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48710090754), **success** (locked npm install, server syntax/tests, production build, critical-threshold dependency audit, rendered SEO smoke).
+- **Order resolution browser acceptance:** [GitHub Actions run 48710090622](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48710090622), **success** (product/variations checks, production build and browser acceptance).
+- **Security note:** the audit used `--audit-level=critical`, and still reported 1 moderate and 9 high findings. `qs` 6.16.0 was patched to 6.16.1 and no longer appeared; see DH-SEC-022.
+- **Deployment still unverified:** GitHub source merge and CI do not confirm production runtime version, live Google rendering, reindexing, or purchase/stock results. Correct status is `MERGED_UNVERIFIED`.
 
 ## Implementation checkpoint / PR #77
 
@@ -62,7 +71,7 @@
 5. Upgrade the `qs` override and package lock to patched 6.16.1 to address GHSA-6pq8-jhm2-2vcw. Verify `npm ci` and `npm audit` with the CI pipeline.
 6. This state file.
 
-**Quality gate:** GitHub Actions storefront verification must succeed at the final PR head. Record the successful run and final merge SHA in the next update. Passing CI alone does not prove the live release is deployed or Google has indexed the corrected pages.
+**Quality gate:** Both required PR workflows passed and PR #77 was merged. A release can only be marked DONE after live production and search validation.
 
 ## Acceptance checklist (run after deployment)
 
@@ -71,7 +80,7 @@
 - [ ] `/lite/product/paypal-trial`, `/lite/product/tesyt-prodoct`, their numeric IDs and main `/product/` equivalents do not expose purchasable test content.
 - [ ] No genuine public items disappear from category/search/product routes.
 - [ ] Product SEO, Lite pages and Merchant XML display readable titles/descriptions without `[xlmodel]-[photo]-[0000]` or double-encoded entities.
-- [ ] `npm ci`, dependency audit and production build succeed with the `qs` 6.16.1 override and lockfile.
+- [x] `npm ci`, production build and critical-threshold dependency audit passed with patched `qs` 6.16.1 in final PR CI. Remaining 10 audit findings are tracked in DH-SEC-022.
 - [ ] Sitemap includes real intended public categories and products, excludes internal/test fixtures.
 - [ ] Existing purchase, stock, seller, user account and payment flows pass their regression checks.
 - [ ] Re-crawl all intended public URLs; compare dated before/after reports without treating purposeful `noindex` as a defect.
