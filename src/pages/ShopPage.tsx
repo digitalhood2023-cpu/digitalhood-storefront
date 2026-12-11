@@ -20,7 +20,7 @@ import {
 import Header from '@/sections/Header';
 import RecentlyViewed from '@/sections/RecentlyViewed';
 import { useBackButtonDismiss } from '@/hooks/useBackButtonDismiss';
-import { buildBrowsePageHref, readBrowsePage } from '../../shared/browsePagination.js';
+import { buildBrowsePageHref, readNavigableBrowsePage } from '../../shared/browsePagination.js';
 import { getImageSrcSet, getOptimizedImageUrl } from '@/lib/images'
 import {
   advanceProductImageFallback,
@@ -376,7 +376,7 @@ export default function ShopPage() {
       ).toLowerCase()
     );
 
-  const pageFromUrl = readBrowsePage(searchParams.get('page')) ?? 1;
+  const pageFromUrl = readNavigableBrowsePage(searchParams.get('page')) ?? 1;
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
