@@ -1260,6 +1260,9 @@ export async function fetchWooProductById(
 
   const product = mapWooProduct(foundProduct);
 
+  // Public product-detail routes must obey the same visibility policy as browse and feeds.
+  if (isTestCatalogueListing(product)) return null;
+
   if (!isMarketplaceProductAvailable(product)) {
     throw new Error(
       'This product is out of stock and is no longer available on the marketplace.'
@@ -1307,6 +1310,8 @@ function mapWooProductDetailResponse(detailData: any): WooProduct | null {
 export async function fetchWooProductBySlug(
   slug: string, forceFresh = false
 ): Promise<WooProduct | null> {
+  if (isTestCatalogueListing({ id: slug, slug })) return null;
+
   const numericProductId = Number(slug);
 
   if (Number.isFinite(numericProductId) && numericProductId > 0) {
