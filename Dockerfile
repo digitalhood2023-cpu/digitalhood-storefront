@@ -3,9 +3,13 @@ FROM node:22.12-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 
 COPY . .
+# Set Coolify > Advanced > Build > Source commit availability to Available during build.
+# The source Git directory is excluded by .dockerignore; the runtime stamp
+# must use a full validated SOURCE_COMMIT supplied by the build environment.
+ARG SOURCE_COMMIT
 RUN npm run build
 
 FROM node:22.12-alpine AS production
@@ -13,7 +17,7 @@ FROM node:22.12-alpine AS production
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install --omit=dev
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY server.js ./server.js
 COPY server ./server

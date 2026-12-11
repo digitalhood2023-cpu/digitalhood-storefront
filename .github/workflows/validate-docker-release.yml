@@ -1,0 +1,56 @@
+name: Storefront Docker build and provenance verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - package.json
+      - package-lock.json
+      - scripts/write-build-version.mjs
+      - scripts/buildVersion.test.mjs
+      - .github/workflows/validate-docker-release.yml
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - package.json
+      - package-lock.json
+      - scripts/write-build-version.mjs
+      - scripts/buildVersion.test.mjs
+      - .github/workflows/validate-docker-release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storefront-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker stages with exact checked-in lockfile
+        env:
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "${#SOURCE_REVISION}" -eq 40
+          docker build --build-arg "SOURCE_COMMIT=$SOURCE_REVISION" -t digitalhood-storefront-ci:${{ github.run_id }} .
+      - name: Assert production image contains the exact built SHA and runtime dependencies
+        env:
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          image=digitalhood-storefront-ci:${{ github.run_id }}
+          stamp=$(docker run --rm --entrypoint cat "$image" /app/dist/build-version.txt)
+          printf '%s\n' "$stamp"
+          printf '%s\n' "$stamp" | grep -Fx "commit_sha=$SOURCE_REVISION"
+          printf '%s\n' "$stamp" | grep -Fx "commit_source=environment"
+          printf '%s\n' "$stamp" | grep -E '^built_at_utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T'
+          docker run --rm --entrypoint sh "$image" -c 'test -s /app/dist/index.html && test -s /app/server.js && test -d /app/shared && test -d /app/server && node -e "require(\"express\"); require(\"http-proxy-middleware\")"'
+
+# Isolated build/inspection only. Does not deploy, run checkout or access production APIs.
