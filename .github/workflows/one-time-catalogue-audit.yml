@@ -1,0 +1,31 @@
+name: One-time read-only public catalogue QA
+
+on:
+  push:
+    branches:
+      - audit/public-catalogue-2026-12-11
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run unit tests without accessing production
+        run: npm run test:catalogue-audit
+      - name: Read public catalogue and write reviewer CSV locally
+        run: npm run audit:catalogue -- --base https://payments.digitalhood.info --out catalogue-issues-review.csv
+      - name: Upload reviewer report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-catalogue-qa-2026-12-11
+          path: catalogue-issues-review.csv
+          retention-days: 14
+          if-no-files-found: error
