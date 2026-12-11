@@ -52,7 +52,7 @@
 | DH-GROW-021 | P2 | Search Console query/page coverage, local SEO and buyer-search tests underdeveloped. | OPEN | SEO/growth / GSC, GA4 and real stocked SKU ranking/checkout funnel evidence. |
 | DH-SEC-022 | P1 | Baseline was 10 production npm advisories (1 moderate, 9 high) on 2026-12-11. PR #79 updates body-parser, follow-redirects, http-proxy-middleware, react-router-dom/router, ws and zod; locked npm install, build and `npm audit --omit=dev --audit-level=high` passed. | MERGED_UNVERIFIED | Engineering/security / verify deployed lockfile, re-audit production, repeat checks as advisories evolve. |
 | DH-INFRA-023 | P0 | Public read-only GitHub runner probe on 2026-12-11 received Cloudflare 403 "Just a moment..." on all 8 tested public routes including root, 4 categories and sitemap. Does **not** establish that verified Googlebot is blocked. | OPEN | Cloudflare admin / Security Events around 2026-12-11 04:18:37 UTC, verified-bot/known-bot rules, challenge scope, bot score, sitemap crawl and Google Search Console URL Inspection. Do not disable blanket WAF protections. |
-| DH-TRUST-024 | P1 | Homepage used five static customer testimonials with Unsplash portraits, labelled real customer reviews, without visible verified-review provenance. About/Features/Services also claimed 10K+ customers, unconditional free delivery, 24/7 support and blanket warranties. | IN_PR (#78) | Storefront / remove sample reviews from homepage, replace unsupported claims with accurate guidance, CI and browser tests; verify deployed page. |
+| DH-TRUST-024 | P1 | Homepage used five static customer testimonials with Unsplash portraits, labelled real customer reviews, without visible verified-review provenance. About/Features/Services also claimed 10K+ customers, unconditional free delivery, 24/7 support and blanket warranties. | MERGED_UNVERIFIED | Storefront / remove sample reviews from homepage, replace unsupported claims with accurate guidance, CI and browser tests passed; verify deployed page does not display sample testimonials or universal promises. |
 
 
 ## Merge checkpoint — 2026-12-11
@@ -66,8 +66,9 @@
 ## Continuation checkpoint — 2026-12-11
 
 - **Security PR #79 MERGED:** [PR #79](https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/79), squash SHA `7309aa86cac69a7832f43e80ac780e046b46f748`. Patched package set: `body-parser@2.4.0`, `follow-redirects@1.16.3`, `http-proxy-middleware@3.0.11`, `react-router-dom/react-router@7.18.7`, `ws@8.23.0`, `zod@4.6.7`. [Lockfile/test run 48711805374](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48711805374) and [final PR verification run 48712119821](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48712119821) passed. Critical **and high** severity production npm audit returned success in isolated CI; no claim about installed production state yet.
-- **Trust-copy PR #78 OPEN:** [PR #78](https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/78) removes unverified static homepage testimonials and unconditional delivery/quality/support/customer-count claims. No delivery fee or returns rule changes. Final merge and browser checks to be recorded after completion.
+- **Trust-copy PR #78 MERGED:** [PR #78](https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/78), squash SHA `0f89c95880f188f31b685b0f92a55e13e71d6f5c`. Removes unverified stock-photo testimonials and unsupported blanket customer-count, delivery, warranty, authenticity and support claims; no delivery fee or returns-rule change. [Storefront verification 48712073202](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48712073202) and [browser acceptance 48712073087](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48712073087) both completed **success**. Live deployment verification is still pending.
 - **Read-only live probe:** [workflow run 48712232333](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48712232333) sent GET requests from a GitHub Actions runner around **2026-12-11 04:18:37 UTC**, receiving **HTTP 403 Cloudflare challenge** on '/', four categories, both known Lite test-product slugs and '/sitemap.xml'. It is not evidence of Googlebot blocking or of origin content failures. Live launch/SEO verification therefore remains inconclusive. Cloudflare WAF/security-event review is required. No firewall change or checkout write was made.
+- **Cloudflare diagnostic runbook:** [`docs/runbooks/cloudflare-seo-crawler-validation.md`](./runbooks/cloudflare-seo-crawler-validation.md), committed on `main`. Read-only Cloudflare security-event and Search Console checks; no firewall or production configuration changed.
 - **Shipping mismatch:** `src/lib/shipping.ts` sets fee to zero at **subtotal >= 499 ZMW**, while prior home copy said "over K500" nationwide and public policy says variable fees; do not silently redefine the shipping contract.
 - **Safety:** Do not call this remediation fully finished until origin/page checks and commercial/operational acceptance gates pass.
 
@@ -83,6 +84,14 @@
 6. This state file.
 
 **Quality gate:** Both required PR workflows passed and PR #77 was merged. A release can only be marked DONE after live production and search validation.
+
+## Next handoff — release, data and business decisions
+
+**Merged and CI-tested, pending live validation:** PR #77 (category registry, test-product visibility, display/feed normalization, `qs` patch), PR #79 (remaining production npm vulnerabilities), PR #78 (unsupported homepage marketing/testimonials). Do not call those DONE without live evidence. Confirm actual origin deployed commit, site HTML, merchant feed, and public purchase pathways.
+
+**Operating decisions still necessary:** establish whether DigitalHood actually offers unconditional, seller-specific, location-limited or promotional free delivery; reconcile the frontend `>=K499` helper with the server-authoritative order amounts and the published policy. Confirm lawful seven-day return handling and preserve existing customer promises; do not silently replace rights with defective-only wording.
+
+**Next engineering sequence:** Cloudflare verified-crawler checks (DH-INFRA-023), deployed SEO smoke and GSC, source-level product import/category corrections, frontend+backend shipping consistency testing, audited live buyer checkout/payment/POS last-unit scenarios, then mobile Core Web Vitals and full dated recrawl.
 
 ## Acceptance checklist (run after deployment)
 
