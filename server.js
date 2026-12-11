@@ -22,6 +22,8 @@ import { createSitemapService, SITEMAP_RETRY_AFTER_SECONDS } from './server/site
 import { injectStorefrontInitialContent } from './server/storefrontInitialContent.js';
 import { getBrowseQuerySeo, readNavigableBrowsePage } from './shared/browsePagination.js';
 import { createSellerDirectorySnapshot, SELLER_DIRECTORY_RETRY_SECONDS } from './server/sellerDirectorySnapshot.js';
+import { createCataloguePageSnapshot } from './server/cataloguePageSnapshot.js';
+import { getStorefrontInitialPage } from './shared/storefrontInitialPages.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -56,6 +58,7 @@ const sitemap = createSitemapService({
   apiBase: PAYMENTS_API_URL,
   marketplaceOrigin: MARKETPLACE_ORIGIN,
 });
+const cataloguePageSnapshots = createCataloguePageSnapshot({ apiBase: PAYMENTS_API_URL });
 
 const STOREFRONT_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -543,6 +546,29 @@ app.use(async (req, res) => {
     // Search/filter result URLs remain noindex and are never cached as canonical.
     const requestedSearch = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
     const seo = await buildServerSeo(req.path, { search: requestedSearch });
+    const browseSeo = getBrowseQuerySeo(req.path, requestedSearch);
+    const eligibleBrowsePage =
+      browseSeo && !browseSeo.noindex && getStorefrontInitialPage(req.path);
+    let browseSnapshot;
+    if (eligibleBrowsePage) {
+      try {
+        browseSnapshot = await cataloguePageSnapshots.get(req.path, browseSeo.page);
+        res.setHeader('X-DigitalHood-Initial-Catalogue', browseSnapshot.cacheStatus);
+        if (browseSnapshot.outOfRange) {
+          // The public catalogue confirmed that this page is beyond the last page.
+          // Unlike a network error, a validated empty page can be a real 404.
+          seo.title = 'Catalogue page unavailable';
+          seo.description = 'The requested catalogue page does not currently exist.';
+          seo.noindex = true;
+          seo.statusCode = 404;
+        }
+      } catch (error) {
+        // A 403, timeout or upstream 5xx is not proof that real products vanished.
+        // Keep client-side shopping usable and preserve the existing SEO policy.
+        res.setHeader('X-DigitalHood-Initial-Catalogue', 'UNAVAILABLE');
+        console.warn('Initial catalogue snapshot unavailable:', error?.message || error);
+      }
+    }
     let sellers;
     if (seo.path === '/shops') {
       try {
@@ -553,7 +579,20 @@ app.use(async (req, res) => {
       }
     }
     let html = injectSeo(await getIndexHtml(distDir), seo);
-    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers, pageNumber: readNavigableBrowsePage(new URLSearchParams(requestedSearch).get('page')) || 1 });
+    if (browseSnapshot?.outOfRange) {
+      const requestedUrl = req.path + requestedSearch;
+      const safeUrl = requestedUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      html = html.replace('</head>', `<meta name="dh-initial-catalogue-missing" content="${safeUrl}" />\n</head>`);
+    }
+    html = injectStorefrontInitialContent(html, req.path, {
+      product: seo.product,
+      sellers,
+      pageNumber: readNavigableBrowsePage(new URLSearchParams(requestedSearch).get('page')) || 1,
+      ...(browseSnapshot ? {
+        products: browseSnapshot.outOfRange ? [] : browseSnapshot.products,
+        totalPages: browseSnapshot.totalPages,
+      } : {}),
+    });
     if (seo.path === '/sell') html = injectSellLandingContent(html, await getSellLandingStyles(distDir));
     html = injectPublicSupport(html, req.path);
     if (findService(req.path) || findServiceRequest(req.path)) html = injectServiceContent(html,req.path,await getServiceStyles(distDir));
