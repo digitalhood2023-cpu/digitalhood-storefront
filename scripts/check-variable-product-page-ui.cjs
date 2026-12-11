@@ -46,8 +46,8 @@ async function main(){
         await page.getByRole('button',{name:'Phone A',exact:true}).waitFor()
         // No location has been entered on the product page. Do not fabricate
         // Lusaka fees or a same-day delivery guarantee for a buyer elsewhere.
-        await page.getByText('Delivery charge confirmed at checkout',{exact:true}).waitFor()
-        await page.getByText('Delivery timing confirmed at checkout',{exact:true}).waitFor()
+        await page.getByText('Delivery charge calculated at checkout',{exact:true}).waitFor()
+        await page.getByText('Delivery timing estimated at checkout',{exact:true}).waitFor()
         assert.doesNotMatch(await page.locator('.dh-product-offer').innerText().catch(()=>''), /same-day|\+ free shipping|\+ K30\.00 shipping/i)
         assert.equal(await add.isDisabled(),true)
         await choose('Phone A');await choose('128GB');assert.equal(await add.isDisabled(),true)
