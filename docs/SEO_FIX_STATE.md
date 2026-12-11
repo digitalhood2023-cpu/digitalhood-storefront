@@ -94,6 +94,7 @@
 - **Payments PR #105 MERGED** as squash commit `a020aa5e3db7a02cdc14b5dd39734f68fbc40707`. [PR](https://github.com/digitalhood2023-cpu/digitalhood-payments/pull/105) · [final four-job CI run 48716502896](https://github.com/digitalhood2023-cpu/digitalhood-payments/actions/runs/48716502896), **all passed**, including Node validation, isolated PostgreSQL, PHP Woo protocol, and real disposable MariaDB/WooCommerce variation-category test.
 - **Dependency security:** [reproducible lockfile run 48715662819](https://github.com/digitalhood2023-cpu/digitalhood-payments/actions/runs/48715662819) passed 829/829 executed Node tests (839 total, 10 skipped) and `npm audit --omit=dev --audit-level=high` reported **zero vulnerabilities** for the resolved production packages. Earlier baseline of 2 critical, 6 high and 1 moderate is a historical snapshot, **not remaining CI findings after this merge**.
 - **CI fixture diagnosis:** Early WooCommerce CLI activation attempted to query its attribute taxonomies table before creating it. The PR changed **only** the disposable test harness to pre-provision that table in the named test database; subsequent integration passed. No real WooCommerce tables were created or altered by this process.
+- **Payments release checklist:** [staging verification / rollback runbook](https://github.com/digitalhood2023-cpu/digitalhood-payments/blob/main/docs/runbooks/dependency-security-release-2026-12-11.md) covers locked version validation, Lenco/Stripe idempotency, SMTP send tests, image uploads, and rollback without replaying charges. All are **pending production/staging acceptance**, not proof of live success.
 - **Still unverified in production:** no proof of automatic deployment, actual installed package versions, staging SMTP deliverability, real upload conversion and MIME handling, or Stripe/Lenco webhook outcomes under real provider conditions. Do not replay or initiate a real charge just to verify the patch. Keep DH-SEC-027 at `MERGED_UNVERIFIED` until deployed runtime and approved acceptance checks succeed.
 
 ## Fourth implementation checkpoint — 2026-12-11
@@ -136,7 +137,7 @@
 - [ ] `/lite/product/paypal-trial`, `/lite/product/tesyt-prodoct`, their numeric IDs and main `/product/` equivalents do not expose purchasable test content.
 - [ ] No genuine public items disappear from category/search/product routes.
 - [ ] Product SEO, Lite pages and Merchant XML display readable titles/descriptions without `[xlmodel]-[photo]-[0000]` or double-encoded entities.
-- [x] `npm ci`, production build and critical-threshold dependency audit passed with patched `qs` 6.16.1 in final PR CI. Remaining 10 audit findings are tracked in DH-SEC-022.
+- [x] `npm ci`, production build and critical-threshold dependency audit passed with patched `qs` 6.16.1 in PR #77; the remaining historical 10 advisories were subsequently patched in PR #79 and a fresh high-threshold production npm audit passed.
 - [ ] Sitemap includes real intended public categories and products, excludes internal/test fixtures.
 - [ ] Existing purchase, stock, seller, user account and payment flows pass their regression checks.
 - [x] Source-level test-product lookup and transient-SEO regression checks passed in PR #80 CI; public live validation pending.
