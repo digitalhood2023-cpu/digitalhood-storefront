@@ -1543,11 +1543,11 @@ export default function ProductPage({
                 />}
                 {chatError && <p role="alert" className="my-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-slate-900">{chatError} <button type="button" className="font-bold underline" onClick={handleOpenSellerChat} disabled={isOpeningChat}>Try chat again</button></p>}
                 <MarketplaceProductOffer price={hasVariations && !matchingVariation ? 'From '+formatProductPrice(product.price) : formatProductPrice(activePrice)}
-                  shipping={<small><Truck />Delivery charge confirmed at checkout</small>}
+                  shipping={<small><Truck />Delivery charge calculated at checkout</small>}
                   meta={<>
                     <span className={product.ratingCount > 0 && product.averageRating > 0 ? 'dh-product-signal dh-product-signal--rating' : ''} aria-label={ratingText}><Star />{product.ratingCount > 0 && product.averageRating > 0 ? `${product.averageRating.toFixed(1)} (${product.ratingCount})` : 'No ratings'}</span>
                     {soldText && <span className="dh-product-signal dh-product-signal--sold"><PackageCheck />{soldText}</span>}
-                    <span className="dh-product-signal dh-product-signal--delivery"><Clock />Delivery timing confirmed at checkout</span>
+                    <span className="dh-product-signal dh-product-signal--delivery"><Clock />Delivery timing estimated at checkout</span>
                   </>}
                 />
                 {purchaseOptions(product.attributes).length > 0 && (
