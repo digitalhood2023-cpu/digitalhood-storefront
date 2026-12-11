@@ -63,6 +63,12 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
           json: { success: true, pending: true, paid: false, reference: 'FIX-REF', statusToken: 'fixture' },
         }).catch(() => {})
       }
+      if (path === '/api/lenco/verify' && req.method() === 'POST') {
+        return route.fulfill({
+          status: 200, headers: { 'access-control-allow-origin': origin },
+          json: { success: true, paid: false, pending: true, status: 'pending', statusToken: 'fixture' },
+        }).catch(() => {})
+      }
       if (path.startsWith('/api/') || path.includes('/wp-json/')) {
         if (!['GET', 'HEAD'].includes(req.method())) counts.unexpectedCommerce.push({ method: req.method(), path })
         return route.fulfill({status: 200,headers:{'access-control-allow-origin':origin},
@@ -85,9 +91,9 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
     await page.getByRole('button', { name: /Place order/ }).click()
 
     if (shouldRequestProvider) {
-      await page.getByText('Payment Request Sent', { exact: true }).first().waitFor({ timeout: 12000 }).catch(() => {})
-      await page.waitForFunction(() => document.body.textContent.includes('Approve the payment') ||
-        document.body.textContent.includes('Payment Request Sent'), { timeout: 12000 }).catch(() => {})
+      for (let attempt = 0; attempt < 40 && counts.mobile === 0; attempt += 1) {
+        await page.waitForTimeout(200)
+      }
       assert.equal(counts.mobile, 1, 'matched order quote permits exactly one fixture provider request')
     } else {
       await page.getByText(/Your order total changed before Mobile Money payment/).first().waitFor({ timeout: 15000 })
