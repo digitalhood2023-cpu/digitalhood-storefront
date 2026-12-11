@@ -106,7 +106,10 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
     await page.waitForFunction(() =>
       JSON.parse(localStorage.getItem('digitalhood-cart') || '{}')?.state?.items?.some(item => item.productId === 90110)
     )
-    await page.getByRole('button', { name: 'Open cart' }).first().click()
+    // Header renders a desktop CartButton before the mobile CartButton.
+    // At 390px the desktop control can appear in the accessibility tree but
+    // be placed outside the viewport; use the mobile instance explicitly.
+    await page.getByRole('button', { name: 'Open cart' }).last().click()
     await page.getByRole('link', { name: 'View cart', exact: true }).click()
     await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor()
     await page.getByRole('button', { name: /Checkout 1 selected/ }).click()
