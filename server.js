@@ -20,7 +20,7 @@ import { createGoogleMerchantFeedService } from './server/googleMerchantFeed.js'
 import { createHomeDiscoveryService } from './server/homeDiscovery.js';
 import { createSitemapService, SITEMAP_RETRY_AFTER_SECONDS } from './server/sitemap.js';
 import { injectStorefrontInitialContent } from './server/storefrontInitialContent.js';
-import { getBrowseQuerySeo } from './shared/browsePagination.js';
+import { getBrowseQuerySeo, readNavigableBrowsePage } from './shared/browsePagination.js';
 import { createSellerDirectorySnapshot, SELLER_DIRECTORY_RETRY_SECONDS } from './server/sellerDirectorySnapshot.js';
 
 const app = express();
@@ -553,7 +553,7 @@ app.use(async (req, res) => {
       }
     }
     let html = injectSeo(await getIndexHtml(distDir), seo);
-    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers, pageNumber: getBrowseQuerySeo(req.path, requestedSearch)?.page || 1 });
+    html = injectStorefrontInitialContent(html, req.path, { product: seo.product, sellers, pageNumber: readNavigableBrowsePage(new URLSearchParams(requestedSearch).get('page')) || 1 });
     if (seo.path === '/sell') html = injectSellLandingContent(html, await getSellLandingStyles(distDir));
     html = injectPublicSupport(html, req.path);
     if (findService(req.path) || findServiceRequest(req.path)) html = injectServiceContent(html,req.path,await getServiceStyles(distDir));
