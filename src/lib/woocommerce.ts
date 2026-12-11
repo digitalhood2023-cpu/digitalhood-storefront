@@ -4,6 +4,7 @@ import {
 } from '@/api/publicSellers';
 import { deduplicateProductImages } from '@/lib/productGallery';
 import { isTestCatalogueListing } from '../../shared/publicCataloguePolicy.js';
+import { cleanCatalogueText, stripSupplierMarkers } from '../../shared/catalogueText.js';
 
 const STORE_URL =
   import.meta.env.VITE_WOOCOMMERCE_STORE_URL || `https://${'digitalhood'}.info`;
@@ -878,7 +879,7 @@ export function mapWooProduct(product: any): WooProduct {
 
   return {
     id: product.id,
-    name: product.name,
+    name: cleanCatalogueText(product.name, 240),
     slug: product.slug,
     type,
     permalink: product.permalink || '',
@@ -895,14 +896,12 @@ export function mapWooProduct(product: any): WooProduct {
     imageOriginal: product.imageOriginal,
     images,
     imageVariants: getImageVariants(product),
-    description: stripHtml(product.description),
-descriptionHtml: product.description || product.descriptionHtml || '',
-shortDescription: stripHtml(product.short_description || product.shortDescription),
-shortDescriptionHtml:
-  product.short_description ||
-  product.shortDescriptionHtml ||
-  product.shortDescription ||
-  '',
+    description: cleanCatalogueText(product.description || product.descriptionHtml, 10000),
+    descriptionHtml: stripSupplierMarkers(product.description || product.descriptionHtml || ''),
+    shortDescription: cleanCatalogueText(product.short_description || product.shortDescription || product.shortDescriptionHtml, 1200),
+    shortDescriptionHtml: stripSupplierMarkers(
+      product.short_description || product.shortDescriptionHtml || product.shortDescription || ''
+    ),
     inStock: stockStatus !== 'outofstock',
     purchasable,
     hasOptions,
