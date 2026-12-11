@@ -21,11 +21,6 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
   const counts = { orders: 0, mobile: 0, unexpectedCommerce: [] }
   const orderId = 90770
   try {
-    await context.addInitScript(payload => {
-      if (location.origin === payload.origin) {
-        localStorage.setItem('digitalhood-cart', JSON.stringify(payload.cart))
-      }
-    }, { origin, cart: initialCart() })
     await context.route('**/*', async route => {
       const req = route.request()
       const url = new URL(req.url())
@@ -78,8 +73,17 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
         ? route.continue().catch(() => {}) : route.abort().catch(() => {})
     })
     const page = await context.newPage()
+    // Seed the real guest-cart key *after* first app startup, then perform a
+    // full new-document navigation. This exercises Zustand's persisted guest
+    // hydration exactly as a returning shopper would.
+    await page.goto(origin + '/', { waitUntil: 'domcontentloaded' })
+    await page.evaluate(cart => localStorage.setItem('digitalhood-cart', JSON.stringify(cart)), initialCart())
     await page.goto(origin + '/checkout', { waitUntil: 'domcontentloaded' })
-    await page.getByRole('heading', { name: /Checkout/i }).first().waitFor()
+    await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor({ timeout: 12000 }).catch(async () => {
+      const body = (await page.locator('body').innerText()).slice(0, 1600)
+      const persisted = await page.evaluate(() => localStorage.getItem('digitalhood-cart'))
+      throw new Error('Checkout fixture did not hydrate: ' + JSON.stringify({ body, persisted }))
+    })
     await page.getByRole('textbox', { name: 'Full name' }).fill('Fixture Buyer')
     await page.getByRole('textbox', { name: 'Email' }).fill('fixture@example.invalid')
     await page.getByRole('textbox', { name: 'Delivery contact number' }).fill('0971000000')
