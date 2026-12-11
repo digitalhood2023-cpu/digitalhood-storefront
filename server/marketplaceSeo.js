@@ -7,6 +7,7 @@ import { getPilotProductContent } from '../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
 import { cleanCatalogueText } from '../shared/catalogueText.js'
 import { getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
+import { getBrowseQuerySeo } from '../shared/browsePagination.js'
 
 const SITE = 'https://store.digitalhood.info'
 const API = process.env.PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -241,6 +242,22 @@ export async function buildServerSeo(pathname, options = {}) {
       { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'DigitalHood Marketplace', alternateName: ['DigitalHood', 'DigitalHood Zambia'], inLanguage: 'en-ZM', publisher: { '@id': `${SITE}/#organization` } },
     ]
     return { ...base('/'), graph }
+  }
+  // Search results and refined filters change with user input and are not stable
+  // indexable catalogue landing pages.
+  if (path === '/search') return { ...base(path), title: 'Search DigitalHood products', noindex: true }
+  const querySeo = getBrowseQuerySeo(path, options.search || '')
+  if (querySeo && getStorefrontInitialPage(path)) {
+    const page = base(path)
+    return {
+      ...page,
+      path: querySeo.canonicalPath,
+      noindex: page.noindex || querySeo.noindex,
+      title: querySeo.indexablePage ? `${page.title} — Page ${querySeo.page}` : page.title,
+      description: querySeo.indexablePage
+        ? `${page.description} Browse page ${querySeo.page} of the catalogue.`
+        : page.description,
+    }
   }
   return base(path)
 }
