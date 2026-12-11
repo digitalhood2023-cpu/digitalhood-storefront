@@ -60,13 +60,13 @@ jobs:
             if curl -fsS http://127.0.0.1:4276/sell > /dev/null; then break; fi
             sleep 1
           done
+          NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-checkout-total-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-variable-product-page-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-resolution-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-product-template-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-product-chat-drawer-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-service-pages-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-shop-pagination-ui.cjs
-          NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-checkout-total-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-ai-evidence-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-ai-chat-ui.cjs
           NODE_PATH="$RUNNER_TEMP/resolution-ui/node_modules" node scripts/check-variation-review-ui.cjs
