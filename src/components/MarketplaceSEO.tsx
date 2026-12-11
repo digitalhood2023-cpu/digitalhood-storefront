@@ -17,6 +17,7 @@ import { getStorefrontInitialPage } from '../../shared/storefrontInitialPages.js
 import { getPilotProductContent } from '../../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../../shared/publicCataloguePolicy.js'
 import { isConfirmedNotFound } from '../../shared/responseStatus.js'
+import { getBrowseQuerySeo } from '../../shared/browsePagination.js'
 
 const API_BASE_URL =
   import.meta.env.VITE_PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -398,6 +399,15 @@ export default function MarketplaceSEO() {
       }
     }
 
+    if (pathname === '/search') {
+      return {
+        title: 'Search DigitalHood products',
+        description: 'Search the DigitalHood marketplace for technology in Zambia.',
+        path: '/search',
+        noindex: true,
+      }
+    }
+
     if (
       NOINDEX_PREFIXES.some(
         (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -414,18 +424,29 @@ export default function MarketplaceSEO() {
     const path = CANONICAL_ALIASES[pathname] || pathname
     const storefrontPage = getStorefrontInitialPage(path)
     if (storefrontPage) {
+      const browseSeo = getBrowseQuerySeo(path, location.search)
+      const indexablePage = browseSeo?.indexablePage === true
+      const canonicalPath = browseSeo?.canonicalPath || path
+      const pageName = indexablePage
+        ? `${storefrontPage.heading} — Page ${browseSeo.page}`
+        : storefrontPage.heading
       return {
-        title: storefrontPage.title,
-        description: storefrontPage.description,
-        path,
-        structuredData: [
+        title: indexablePage
+          ? `${storefrontPage.title} — Page ${browseSeo.page}`
+          : storefrontPage.title,
+        description: indexablePage
+          ? `${storefrontPage.description} Browse page ${browseSeo.page} of the catalogue.`
+          : storefrontPage.description,
+        path: canonicalPath,
+        noindex: browseSeo?.noindex || false,
+        structuredData: browseSeo?.noindex ? [] : [
           buildWebPageSchema({
             type: path === '/screen-repair-zambia' ? 'WebPage' : 'CollectionPage',
-            name: storefrontPage.heading,
+            name: pageName,
             description: storefrontPage.description,
-            path,
+            path: canonicalPath,
           }),
-          buildBreadcrumbSchema([{ name: 'Home', path: '/' }, { name: storefrontPage.heading }], path),
+          buildBreadcrumbSchema([{ name: 'Home', path: '/' }, { name: pageName }], canonicalPath),
         ],
       }
     }
@@ -462,6 +483,7 @@ export default function MarketplaceSEO() {
     }
   }, [
     pathname,
+    location.search,
     productSlug,
     sellerKey,
     product,
