@@ -17,10 +17,27 @@ const indexHtml = read('index.html')
 const sitemap = read('public/sitemap.xml')
 const server = read('server.js')
 const serverSeo = read('server/marketplaceSeo.js')
+const shopPage = read('src/pages/ShopPage.tsx')
+const browsePagination = read('shared/browsePagination.js')
+
 const sitemapService = read('server/sitemap.js')
 const sellerDomainServer = read('server/sellerDomains.js')
 
 assert(app.includes('<MarketplaceSEO />'), 'MarketplaceSEO must be mounted globally')
+assert(
+  shopPage.includes('buildBrowsePageHref(location.pathname, location.search, item)') &&
+    shopPage.includes('<nav aria-label="Catalogue product pages"') &&
+    shopPage.includes('readNavigableBrowsePage(searchParams.get(\'page\'))'),
+  'catalogue pager must render crawlable page links and preserve deep-link URL state'
+)
+assert(
+  server.includes('buildServerSeo(req.path, { search: requestedSearch })') &&
+    serverSeo.includes('getBrowseQuerySeo(path, options.search') &&
+    marketplaceSeo.includes('getBrowseQuerySeo(path, location.search)') &&
+    browsePagination.includes('indexablePage: !noindex && page > 1'),
+  'initial and hydrated SEO must share query-aware canonical and robots rules'
+)
+
 assert(seo.includes('application/ld+json'), 'SEO component must manage JSON-LD')
 assert(seo.includes(".replace(/</g, '\\\\u003c')"), 'JSON-LD must escape HTML opening brackets')
 assert(seo.includes('noindex,nofollow'), 'SEO component must support noindex pages')
