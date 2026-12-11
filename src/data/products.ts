@@ -779,8 +779,8 @@ export const services: Service[] = [
   },
   {
     id: '4',
-    title: 'Free Delivery',
-    description: 'Free delivery on orders above K500 across Zambia. Fast and reliable shipping.',
+    title: 'Delivery Information',
+    description: 'Review available delivery options, fees and estimated times before ordering.',
     icon: 'Truck',
     link: '/shipping',
   },

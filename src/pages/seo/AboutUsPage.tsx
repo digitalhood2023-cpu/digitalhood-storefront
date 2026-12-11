@@ -44,8 +44,8 @@ export default function AboutUsPage() {
                 Fixing Tomorrow Today
               </p>
               <p className="text-lg text-gray-600">
-                Zambia's premier digital marketplace for smartphones, accessories, and tech gadgets. 
-                We're committed to bringing you quality products at unbeatable prices.
+                A Zambia-focused marketplace for smartphones, computers, accessories and technology services. 
+                Compare products from sellers and review price, condition and delivery terms.
               </p>
             </div>
           </div>
@@ -58,8 +58,7 @@ export default function AboutUsPage() {
             <div className="prose prose-lg text-gray-700">
               <p className="mb-4">
                 DigitalHood was founded with a simple mission: to make quality technology accessible to everyone in Zambia. 
-                What started as a small phone repair shop in Lusaka has grown into one of Zambia's most trusted digital 
-                marketplaces.
+                Our work includes helping customers find electronics, connect with sellers and request device repair assessments.
               </p>
               <p className="mb-4">
                 Our slogan "Fixing Tomorrow Today" reflects our commitment to solving your tech problems quickly and 
@@ -67,33 +66,8 @@ export default function AboutUsPage() {
                 to help you stay connected.
               </p>
               <p>
-                Today, DigitalHood serves thousands of customers across Zambia, from Lusaka to Kitwe, Ndola to Livingstone. 
-                We're proud to be your trusted partner for all things tech.
+                DigitalHood supports customers shopping for technology in Zambia. See the latest listings and seller terms before you order.
               </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats */}
-        <div className="bg-black py-16 mb-16">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-              <div className="text-center">
-                <p className="font-display font-bold text-4xl lg:text-5xl text-[#ffb54a] mb-2">10K+</p>
-                <p className="text-white">Happy Customers</p>
-              </div>
-              <div className="text-center">
-                <p className="font-display font-bold text-4xl lg:text-5xl text-[#ffb54a] mb-2">500+</p>
-                <p className="text-white">Products</p>
-              </div>
-              <div className="text-center">
-                <p className="font-display font-bold text-4xl lg:text-5xl text-[#ffb54a] mb-2">50+</p>
-                <p className="text-white">Brands</p>
-              </div>
-              <div className="text-center">
-                <p className="font-display font-bold text-4xl lg:text-5xl text-[#ffb54a] mb-2">5+</p>
-                <p className="text-white">Years Experience</p>
-              </div>
             </div>
           </div>
         </div>
@@ -109,21 +83,21 @@ export default function AboutUsPage() {
                 <Award className="w-7 h-7 text-black" />
               </div>
               <h3 className="font-semibold text-black mb-2">Quality Products</h3>
-              <p className="text-gray-600 text-sm">Only genuine products from authorized distributors</p>
+              <p className="text-gray-600 text-sm">Compare condition, specifications and seller details</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-6 text-center">
               <div className="w-14 h-14 bg-[#ffb54a]/20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Truck className="w-7 h-7 text-black" />
               </div>
               <h3 className="font-semibold text-black mb-2">Fast Delivery</h3>
-              <p className="text-gray-600 text-sm">Free delivery on orders over K500 nationwide</p>
+              <p className="text-gray-600 text-sm">Review delivery fees and estimated times at checkout</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-6 text-center">
               <div className="w-14 h-14 bg-[#ffb54a]/20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Shield className="w-7 h-7 text-black" />
               </div>
               <h3 className="font-semibold text-black mb-2">Warranty</h3>
-              <p className="text-gray-600 text-sm">All products come with manufacturer warranty</p>
+              <p className="text-gray-600 text-sm">Warranty terms are explained on eligible listings</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-6 text-center">
               <div className="w-14 h-14 bg-[#ffb54a]/20 rounded-full flex items-center justify-center mx-auto mb-4">
