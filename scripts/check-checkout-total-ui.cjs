@@ -1,0 +1,116 @@
+// Fixture-only checkout acceptance: browser may POST to intercepted local
+// mocks, but no customer account, WooCommerce order or payment provider exists.
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const origin = 'http://127.0.0.1:4273'
+
+function initialCart() {
+  return { state: { items: [{
+    id: 90110, productId: 90110, name: 'Fixture low-cost USB cable',
+    slug: 'fixture-low-cost-usb-cable', price: 100, regularPrice: 100,
+    quantity: 1, image: '', stockStatus: 'instock', canAddToCart: true,
+    sellerKey: 'digitalhood', sellerStoreName: 'Fixture Store',
+  }] }, version: 0 }
+}
+
+async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 900 }, serviceWorkers: 'block',
+    reducedMotion: 'reduce',
+  })
+  const counts = { orders: 0, mobile: 0, unexpectedCommerce: [] }
+  const orderId = 90770
+  try {
+    await context.addInitScript(payload => {
+      if (location.origin === payload.origin) {
+        localStorage.setItem('digitalhood-cart', JSON.stringify(payload.cart))
+      }
+    }, { origin, cart: initialCart() })
+    await context.route('**/*', async route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname
+      if (req.method() === 'OPTIONS') return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, POST, OPTIONS',
+          'access-control-allow-headers': 'content-type,authorization',
+        },
+      }).catch(() => {})
+      if (path === '/api/create-order' && req.method() === 'POST') {
+        counts.orders += 1
+        const body = JSON.parse(req.postData() || '{}')
+        assert.equal(body.paymentMethod, 'mobile')
+        assert.deepEqual(body.lineItems.map(x => [x.productId, x.quantity]), [[90110, 1]])
+        return route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': origin },
+          json: { success: true, order: {
+            id: orderId, number: 'FIX-' + orderId, status: 'pending',
+            total: authoritativeTotal, currency: 'ZMW',
+            recoveryAccess: { token: 'synthetic-nonlive-token', url: '' },
+          } },
+        }).catch(() => {})
+      }
+      if (path === '/api/lenco/mobile-money' && req.method() === 'POST') {
+        counts.mobile += 1
+        const body = JSON.parse(req.postData() || '{}')
+        assert.equal(Number(body.amount), 130)
+        assert.equal(Number(body.orderId), orderId)
+        return route.fulfill({
+          status: 200, headers: { 'access-control-allow-origin': origin },
+          json: { success: true, pending: true, paid: false, reference: 'FIX-REF', statusToken: 'fixture' },
+        }).catch(() => {})
+      }
+      if (path.startsWith('/api/') || path.includes('/wp-json/')) {
+        if (!['GET', 'HEAD'].includes(req.method())) counts.unexpectedCommerce.push({ method: req.method(), path })
+        return route.fulfill({status: 200,headers:{'access-control-allow-origin':origin},
+          json:{ success:true, products:[], categories:[], items:[], addresses:[], customer:null, notifications:[] }}).catch(() => {})
+      }
+      return url.origin === origin || url.protocol === 'data:'
+        ? route.continue().catch(() => {}) : route.abort().catch(() => {})
+    })
+    const page = await context.newPage()
+    await page.goto(origin + '/checkout', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('heading', { name: /Checkout/i }).first().waitFor()
+    await page.getByRole('textbox', { name: 'Full name' }).fill('Fixture Buyer')
+    await page.getByRole('textbox', { name: 'Email' }).fill('fixture@example.invalid')
+    await page.getByRole('textbox', { name: 'Delivery contact number' }).fill('0971000000')
+    await page.getByRole('textbox', { name: 'Street address' }).fill('Fixture Lane, plot 1')
+    await page.getByRole('textbox', { name: 'City' }).fill('Lusaka')
+    await page.getByRole('textbox', { name: 'Province' }).fill('Lusaka')
+    await page.getByText('Mobile Money', { exact: true }).first().click()
+    await page.getByLabel('Mobile Money Payment Number').fill('0971234567')
+    await page.getByRole('button', { name: /Place order/ }).click()
+
+    if (shouldRequestProvider) {
+      await page.getByText('Payment Request Sent', { exact: true }).first().waitFor({ timeout: 12000 }).catch(() => {})
+      await page.waitForFunction(() => document.body.textContent.includes('Approve the payment') ||
+        document.body.textContent.includes('Payment Request Sent'), { timeout: 12000 }).catch(() => {})
+      assert.equal(counts.mobile, 1, 'matched order quote permits exactly one fixture provider request')
+    } else {
+      await page.getByText(/Your order total changed before Mobile Money payment/).first().waitFor({ timeout: 15000 })
+      assert.equal(counts.mobile, 0, 'mismatched order amount must never request a Mobile Money approval')
+      assert.match(await page.locator('body').innerText(), /No approval request was sent/)
+    }
+    assert.equal(counts.orders, 1, 'one idempotent synthetic order request')
+    assert.deepEqual(counts.unexpectedCommerce, [], 'no other commerce mutations permitted')
+    return { authoritativeTotal, shouldRequestProvider, ...counts }
+  } finally {
+    await context.close()
+  }
+}
+
+async function main() {
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const blocked = await scenario(browser, '135.00', false)
+    const matched = await scenario(browser, '130.00', true)
+    console.log('Checkout quote browser acceptance passed: mismatched order blocks Lenco; matching order uses fixture only.', { blocked, matched })
+  } finally {
+    await browser.close()
+  }
+}
+
+main().catch(e => { console.error(e); process.exitCode = 1 })
