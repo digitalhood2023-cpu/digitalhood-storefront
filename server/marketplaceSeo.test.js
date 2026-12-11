@@ -105,3 +105,31 @@ test('test identities returned under alternate slugs are also 404 without Produc
   assert.deepEqual(seo.graph, [])
   assert.equal(seo.product, undefined)
 })
+
+
+test('server-rendered category pagination uses distinct canonical URLs and stable page titles', async () => {
+  const pageTwo = await buildServerSeo('/shop', { search: '?page=2' })
+  assert.equal(pageTwo.path, '/shop?page=2')
+  assert.equal(pageTwo.noindex, false)
+  assert.match(pageTwo.title, /Page 2/)
+  assert.match(injectSeo('<head></head>', pageTwo), /<link rel="canonical" href="https:\/\/store\.digitalhood\.info\/shop\?page=2"/)
+  const category = await buildServerSeo('/category/pc-laptops', { search: '?page=3&utm_source=search' })
+  assert.equal(category.path, '/category/pc-laptops?page=3')
+  assert.equal(category.noindex, false)
+  assert.match(category.title, /Page 3/)
+  const first = await buildServerSeo('/category/pc-laptops', { search: '?page=1' })
+  assert.equal(first.path, '/category/pc-laptops')
+  assert.doesNotMatch(first.title, /Page 1/)
+})
+
+test('faceted catalogue, malformed pagination and search results are noindex at first response', async () => {
+  for (const query of ['?q=iphone', '?sort=newest&page=2', '?page=-2', '?page=2&page=3', '?page=1001']) {
+    const seo = await buildServerSeo('/shop', { search: query })
+    assert.equal(seo.noindex, true, query)
+    assert.equal(seo.path, '/shop', query)
+    assert.match(injectSeo('<head></head>', seo), /<meta name="robots" content="noindex,nofollow"/)
+  }
+  const search = await buildServerSeo('/search', { search: '?q=iphone' })
+  assert.equal(search.noindex, true)
+  assert.equal(search.title, 'Search DigitalHood products')
+})
