@@ -19,11 +19,28 @@ const server = read('server.js')
 const serverSeo = read('server/marketplaceSeo.js')
 const shopPage = read('src/pages/ShopPage.tsx')
 const browsePagination = read('shared/browsePagination.js')
+const initialCatalogue = read('server/cataloguePageSnapshot.js')
+const initialContent = read('server/storefrontInitialContent.js')
 
 const sitemapService = read('server/sitemap.js')
 const sellerDomainServer = read('server/sellerDomains.js')
 
 assert(app.includes('<MarketplaceSEO />'), 'MarketplaceSEO must be mounted globally')
+assert(
+  initialCatalogue.includes("'/api/search/products'") &&
+    initialCatalogue.includes("url.searchParams.set('per_page', String(PAGE_SIZE))") &&
+    initialCatalogue.includes('isTestCatalogueListing(product)') &&
+    server.includes('cataloguePageSnapshots.get(req.path, browseSeo.page)') &&
+    initialContent.includes('Products on this page') &&
+    initialContent.includes('Next catalogue page'),
+  'indexable catalogue SSR must render bounded requested-page product links and a next-page anchor'
+)
+assert(
+  server.includes("X-DigitalHood-Initial-Catalogue', 'UNAVAILABLE'") &&
+    marketplaceSeo.includes("meta[name=\"dh-initial-catalogue-missing\"]"),
+  'transient upstream errors must not deindex valid pages and confirmed missing page status must survive hydration'
+)
+
 assert(
   shopPage.includes('buildBrowsePageHref(location.pathname, location.search, item)') &&
     shopPage.includes('<nav aria-label="Catalogue product pages"') &&
