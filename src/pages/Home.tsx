@@ -7,7 +7,6 @@ import Categories from '@/sections/Categories'
 import ProductShowcase from '@/sections/ProductShowcase'
 import FlashSale from '@/sections/FlashSale'
 import Features from '@/sections/Features'
-import Testimonials from '@/sections/Testimonials'
 import Services from '@/sections/Services'
 import Newsletter from '@/sections/Newsletter'
 import RecentlyViewed from '@/sections/RecentlyViewed'
@@ -309,7 +308,6 @@ export default function Home() {
 
         <RecentlyViewed />
 
-        <Testimonials />
         <Services />
 
         <Features />
