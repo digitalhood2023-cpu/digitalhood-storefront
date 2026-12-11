@@ -48,7 +48,6 @@ import {
   type WooProductVariation,
 } from '@/lib/woocommerce'
 
-import { getShippingDetails } from '@/lib/shipping'
 import { changeVariationChoice, effectiveVariationStock, purchaseOptions, selectMatchingVariation, selectionForVariation } from '@/lib/productVariationSelection'
 import { getImageSrcSet, getOptimizedImageUrl } from '@/lib/images'
 import { useCartStore } from '@/store/cartStore'
@@ -894,12 +893,6 @@ export default function ProductPage({
     }
   }, [closeGallery, isGalleryOpen])
 
-  const shipping = getShippingDetails({
-    subtotal: activePrice,
-    city: 'Lusaka',
-    province: 'Lusaka',
-  })
-
   const handleVariationChange = (
     attributeName: string,
     value: string
@@ -1550,12 +1543,11 @@ export default function ProductPage({
                 />}
                 {chatError && <p role="alert" className="my-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-slate-900">{chatError} <button type="button" className="font-bold underline" onClick={handleOpenSellerChat} disabled={isOpeningChat}>Try chat again</button></p>}
                 <MarketplaceProductOffer price={hasVariations && !matchingVariation ? 'From '+formatProductPrice(product.price) : formatProductPrice(activePrice)}
-                  shipping={<small><Truck />{shipping.fee === 0 ? '+ free shipping' : `+ ${formatProductPrice(shipping.fee)} shipping`}</small>}
+                  shipping={<small><Truck />Delivery charge calculated at checkout</small>}
                   meta={<>
                     <span className={product.ratingCount > 0 && product.averageRating > 0 ? 'dh-product-signal dh-product-signal--rating' : ''} aria-label={ratingText}><Star />{product.ratingCount > 0 && product.averageRating > 0 ? `${product.averageRating.toFixed(1)} (${product.ratingCount})` : 'No ratings'}</span>
                     {soldText && <span className="dh-product-signal dh-product-signal--sold"><PackageCheck />{soldText}</span>}
-                    <span className="dh-product-signal dh-product-signal--delivery"><Truck />{shipping.estimate}</span>
-                    <span className={'dh-product-signal dh-product-signal--' + (shipping.isLusaka ? 'cutoff' : 'delivery')}><Clock />{shipping.isLusaka ? shipping.countdown : shipping.title}</span>
+                    <span className="dh-product-signal dh-product-signal--delivery"><Clock />Delivery timing estimated at checkout</span>
                   </>}
                 />
                 {purchaseOptions(product.attributes).length > 0 && (

@@ -17,7 +17,6 @@ import StockBadge from '@/components/StockBadge'
 import { Button } from '@/components/ui/button'
 
 import { useCartStore } from '@/store/cartStore'
-import { getShippingDetails } from '@/lib/shipping'
 import { createSellerCheckoutHandoff, submitSellerCheckoutHandoff } from '@/api/sellerCheckout'
 import {
   SellerDomainCommerceFooter,
@@ -205,8 +204,9 @@ export default function CartPage({
     0
   )
   const hasUnavailableItems = selectedItems.some(isUnavailable)
-  const shipping = getShippingDetails({ subtotal: selectedSubtotal })
-  const estimatedTotal = selectedSubtotal + shipping.fee
+  // The cart has not collected a delivery location yet. Do not present the
+  // default Lusaka fee or delivery cutoff as a nationwide checkout promise.
+  // Order creation independently validates item prices and the destination.
   const allItemsSelected =
     items.length > 0 &&
     items.every((item) => !excludedItemIds.has(Number(item.id)))
@@ -633,23 +633,23 @@ export default function CartPage({
                     </div>
 
                     <div className="flex justify-between gap-4 text-sm text-dh-dark-gray">
-                      <span>Estimated delivery</span>
+                      <span>Delivery</span>
                       <span className="text-right font-semibold text-dh-primary">
-                        {shipping.fee === 0 ? 'Free' : formatPrice(shipping.fee)}
+                        Calculated at checkout
                       </span>
                     </div>
 
-                    <div className="rounded-2xl bg-green-50 p-3 text-xs font-semibold text-green-700">
+                    <div className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-700">
                       <div className="flex items-start gap-2">
                         <Truck className="mt-0.5 h-4 w-4 shrink-0" />
                         <div>
-                          <p className="font-black text-green-800">
-                            {shipping.title} · {shipping.estimate}
+                          <p className="font-black text-slate-800">
+                            Delivery charge and timing
                           </p>
                           <p className="mt-0.5">
-                            {shipping.isLusaka
-                              ? shipping.countdown
-                              : 'Final delivery timing is confirmed at checkout.'}
+                            Enter your city and province at checkout to review the
+                            delivery estimate. Product prices and delivery charges
+                            are confirmed before you complete your order.
                           </p>
                         </div>
                       </div>
@@ -657,8 +657,8 @@ export default function CartPage({
                   </div>
 
                   <div className="font-display flex justify-between pt-4 text-lg font-black text-dh-primary">
-                    <span>Estimated total</span>
-                    <span>{formatPrice(estimatedTotal)}</span>
+                    <span>Items subtotal</span>
+                    <span>{formatPrice(selectedSubtotal)}</span>
                   </div>
 
                   {selectedItems.length === 0 && (
@@ -703,8 +703,8 @@ export default function CartPage({
                   <div className="mt-4 flex items-start gap-2 rounded-2xl bg-green-50 p-3 text-xs text-green-700">
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
                     <p>
-                      Secure checkout powered by DigitalHood Marketplace. Delivery
-                      may update if your checkout address changes.
+                      Secure checkout powered by DigitalHood Marketplace. Your delivery
+                      charge and order total are reviewed using your checkout address.
                     </p>
                   </div>
                 </div>
