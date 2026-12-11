@@ -885,18 +885,10 @@ export default function CheckoutPage() {
           legacyShipping.address2 ||
           legacyBilling.address2 ||
           '',
-        city:
-          current.city ||
-          defaultSavedAddress.city ||
-          legacyShipping.city ||
-          legacyBilling.city ||
-          'Lusaka',
-        province:
-          current.province ||
-          defaultSavedAddress.province ||
-          legacyShipping.province ||
-          legacyBilling.province ||
-          'Lusaka',
+        // A selected saved address is the only authority for its location.
+        // Never substitute an unrelated legacy address or a default city.
+        city: defaultSavedAddress.city || '',
+        province: defaultSavedAddress.province || '',
         postcode:
           current.postcode ||
           defaultSavedAddress.postcode ||
@@ -931,16 +923,10 @@ export default function CheckoutPage() {
         legacyShipping.address2 ||
         legacyBilling.address2 ||
         '',
-      city:
-        current.city ||
-        legacyShipping.city ||
-        legacyBilling.city ||
-        'Lusaka',
-      province:
-        current.province ||
-        legacyShipping.province ||
-        legacyBilling.province ||
-        'Lusaka',
+      // Existing account location fields may prefill a new address, but
+      // absent data must not become an assumed Lusaka destination.
+      city: current.city || legacyShipping.city || legacyBilling.city || '',
+      province: current.province || legacyShipping.province || legacyBilling.province || '',
       postcode:
         current.postcode ||
         legacyShipping.postcode ||
