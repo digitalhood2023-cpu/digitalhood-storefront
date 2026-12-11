@@ -16,6 +16,12 @@ commit_source=git|environment|unavailable
 
 `git rev-parse HEAD` is preferred because it identifies the **exact checked-out build source**. If `.git` is absent inside a deployment build context, the script accepts only a validated full SHA from `SOURCE_COMMIT`, `COMMIT_SHA` or `GITHUB_SHA` if explicitly provided. It never prints environment values, secrets, API keys or credentials. The timestamp is the build time, not the deployment completion time.
 
+**Critical for DigitalHood's Docker/Coolify deployment:** `.dockerignore` deliberately excludes `.git`, so the Docker build stage cannot run `git rev-parse HEAD`. The Dockerfile declares `ARG SOURCE_COMMIT`, but an unset build argument yields an honest `unknown` stamp. In Coolify, open the storefront application's **Advanced → Build → Source commit availability**, and set it to **Available during build**, then redeploy the intended commit after owner approval. Verify that the deployed build has `commit_source=environment` and the expected SHA. Source commit availability can affect Docker build caching; do not set it just to turn a test green. If Coolify does not inject a full SHA, leave the stamp as `unknown` and use approved deployment logs/image digest for provenance rather than fabricating a revision.
+
+The Dockerfile uses `npm ci` in both build and production stages so the installed packages match the committed lockfile. This can surface an outdated lockfile or native Alpine dependency incompatibility during the build; fix those in CI before production rollout.
+
+Official docs: [Coolify Dockerfile builds](https://coolify.io/docs/applications/builds/dockerfile) and [Coolify advanced configuration](https://coolify.io/docs/applications/configuration/advanced).
+
 ## Read-only verification
 
 From a trusted normal network or a browser able to access DigitalHood, compare the stamp with the **expected deployment SHA**:
