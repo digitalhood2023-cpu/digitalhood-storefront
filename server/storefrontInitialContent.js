@@ -56,7 +56,7 @@ function linkList(links) {
 }
 
 function renderLanding(page, products, pageNumber = 1) {
-  const laterPage = Number.isSafeInteger(pageNumber) && pageNumber > 1 && pageNumber <= 1000
+  const laterPage = Number.isSafeInteger(pageNumber) && pageNumber > 1 && pageNumber <= 1_000_000
   // Do not repeat first-page featured products in the initial markup for later pages.
   // The hydrated grid fetches the actual requested catalogue page.
   const listings = laterPage ? [] : productLinks(page, products)
