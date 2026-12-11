@@ -4,13 +4,26 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const origin = 'http://127.0.0.1:4273'
 
-function initialCart() {
-  return { state: { items: [{
-    id: 90110, productId: 90110, name: 'Fixture low-cost USB cable',
-    slug: 'fixture-low-cost-usb-cable', price: 100, regularPrice: 100,
-    quantity: 1, image: '', stockStatus: 'instock', canAddToCart: true,
-    sellerKey: 'digitalhood', sellerStoreName: 'Fixture Store',
-  }] }, version: 0 }
+const fixtureProduct = {
+  id: 90110,
+  slug: 'fixture-low-cost-usb-cable',
+  name: 'Fixture low-cost USB cable',
+  type: 'simple',
+  status: 'publish',
+  stock_status: 'instock',
+  stockStatus: 'instock',
+  stock_quantity: 20,
+  manage_stock: true,
+  in_stock: true,
+  purchasable: true,
+  canAddToCart: true,
+  can_add_to_cart: true,
+  price: '100',
+  regular_price: '100',
+  images: [],
+  categories: [{ id: 99, slug: 'accessories', name: 'Accessories' }],
+  sellerKey: 'digitalhood',
+  sellerStoreName: 'Fixture Store',
 }
 
 async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
@@ -33,6 +46,14 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
           'access-control-allow-headers': 'content-type,authorization',
         },
       }).catch(() => {})
+      if ((path === '/api/products/slug/fixture-low-cost-usb-cable' ||
+           path === '/api/products/90110') && req.method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': origin },
+          json: { success: true, product: fixtureProduct },
+        }).catch(() => {})
+      }
       if (path === '/api/create-order' && req.method() === 'POST') {
         counts.orders += 1
         const body = JSON.parse(req.postData() || '{}')
@@ -73,16 +94,25 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
         ? route.continue().catch(() => {}) : route.abort().catch(() => {})
     })
     const page = await context.newPage()
-    // Seed the real guest-cart key *after* first app startup, then perform a
-    // full new-document navigation. This exercises Zustand's persisted guest
-    // hydration exactly as a returning shopper would.
-    await page.goto(origin + '/', { waitUntil: 'domcontentloaded' })
-    await page.evaluate(cart => localStorage.setItem('digitalhood-cart', JSON.stringify(cart)), initialCart())
-    await page.goto(origin + '/checkout', { waitUntil: 'domcontentloaded' })
-    await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor({ timeout: 12000 }).catch(async () => {
+    // Use real browser shopping interactions. Raw localStorage injection
+    // does not necessarily hydrate Zustand's in-memory state as a real Add
+    // to cart does, and a synthetic direct /checkout load can show empty cart.
+    await page.goto(origin + '/product/fixture-low-cost-usb-cable', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('heading', { name: fixtureProduct.name, exact: true }).waitFor({ timeout: 15000 })
+    const addToCart = page.getByTestId('product-add-to-cart')
+    await addToCart.waitFor()
+    assert.equal(await addToCart.isEnabled(), true)
+    await addToCart.click()
+    await page.waitForFunction(() =>
+      JSON.parse(localStorage.getItem('digitalhood-cart') || '{}')?.state?.items?.some(item => item.productId === 90110)
+    )
+    await page.locator('a[href="/cart"]').first().click()
+    await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor()
+    await page.getByRole('button', { name: /Checkout 1 selected/ }).click()
+    await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor({ timeout: 15000 }).catch(async () => {
       const body = (await page.locator('body').innerText()).slice(0, 1600)
       const persisted = await page.evaluate(() => localStorage.getItem('digitalhood-cart'))
-      throw new Error('Checkout fixture did not hydrate: ' + JSON.stringify({ body, persisted }))
+      throw new Error('Real cart -> checkout fixture did not hydrate: ' + JSON.stringify({body,persisted,url:page.url()}))
     })
     await page.getByRole('textbox', { name: 'Full name' }).fill('Fixture Buyer')
     await page.getByRole('textbox', { name: 'Email' }).fill('fixture@example.invalid')
