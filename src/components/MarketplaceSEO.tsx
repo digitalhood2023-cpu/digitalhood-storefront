@@ -425,22 +425,29 @@ export default function MarketplaceSEO() {
     const storefrontPage = getStorefrontInitialPage(path)
     if (storefrontPage) {
       const browseSeo = getBrowseQuerySeo(path, location.search)
-      const indexablePage = browseSeo?.indexablePage === true
+      const confirmedMissingPage =
+        document.head.querySelector<HTMLMetaElement>('meta[name="dh-initial-catalogue-missing"]')
+          ?.content === pathname + location.search
+      const indexablePage = browseSeo?.indexablePage === true && !confirmedMissingPage
       const browsePageNumber = browseSeo?.page ?? 1
       const canonicalPath = browseSeo?.canonicalPath || path
       const pageName = indexablePage
         ? `${storefrontPage.heading} — Page ${browsePageNumber}`
         : storefrontPage.heading
       return {
-        title: indexablePage
-          ? `${storefrontPage.title} — Page ${browsePageNumber}`
-          : storefrontPage.title,
-        description: indexablePage
-          ? `${storefrontPage.description} Browse page ${browsePageNumber} of the catalogue.`
-          : storefrontPage.description,
+        title: confirmedMissingPage
+          ? 'Catalogue page unavailable'
+          : indexablePage
+            ? `${storefrontPage.title} — Page ${browsePageNumber}`
+            : storefrontPage.title,
+        description: confirmedMissingPage
+          ? 'The requested catalogue page does not currently exist.'
+          : indexablePage
+            ? `${storefrontPage.description} Browse page ${browsePageNumber} of the catalogue.`
+            : storefrontPage.description,
         path: canonicalPath,
-        noindex: browseSeo?.noindex || false,
-        structuredData: browseSeo?.noindex ? [] : [
+        noindex: Boolean(browseSeo?.noindex || confirmedMissingPage),
+        structuredData: browseSeo?.noindex || confirmedMissingPage ? [] : [
           buildWebPageSchema({
             type: path === '/screen-repair-zambia' ? 'WebPage' : 'CollectionPage',
             name: pageName,
