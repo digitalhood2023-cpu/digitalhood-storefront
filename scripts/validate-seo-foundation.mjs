@@ -26,6 +26,11 @@ assert(seo.includes(".replace(/</g, '\\\\u003c')"), 'JSON-LD must escape HTML op
 assert(seo.includes('noindex,nofollow'), 'SEO component must support noindex pages')
 assert(marketplaceSeo.includes("'/checkout'"), 'checkout must be classified as noindex')
 assert(marketplaceSeo.includes("'/account'"), 'account routes must be classified as noindex')
+for (const privatePath of ['/forgot-password', '/reset-password', '/order-complete', '/seller-feedback', '/seller-resolutions', '/visual-search']) {
+  assert(marketplaceSeo.includes(`'${privatePath}'`), `${privatePath} must be noindex in browser SEO`)
+  assert(serverSeo.includes(`'${privatePath}'`), `${privatePath} must be noindex in first response HTML`)
+}
+
 assert(marketplaceSeo.includes('buildProductSchema'), 'product schema must be route-aware')
 const leanDetailMapper = catalogueClient.slice(
   catalogueClient.indexOf('function mapWooProductDetailResponse('),
