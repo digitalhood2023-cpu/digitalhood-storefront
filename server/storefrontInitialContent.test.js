@@ -90,3 +90,27 @@ test('initial renderer leaves account and unresolved product pages alone', () =>
     assert.equal(injectStorefrontInitialContent(template, path), template)
   }
 })
+
+test('audited category routes use dedicated SEO metadata and crawlable initial links', () => {
+  const auditedSlugs = [
+    'games', 'chargers', 'screen-protectors', 'trackers', 'lcd', 'camera-protector',
+    'cases', 'casing', 'bluetooth', 'console', 'power-cable', 'car-accessories',
+    'printers', 'aux', 'microphone', 'phones', 'smartphones', 'chargers-2',
+    'wireless-earphones', 'battery', 'smartphone-housing', 'sunglasses',
+    'iphone-case', 'macbook',
+  ]
+
+  for (const slug of auditedSlugs) {
+    const path = `/category/${slug}`
+    const page = getStorefrontInitialPage(path)
+    assert.ok(page, `${path}: initial metadata must exist`)
+    assert.ok(page.title.includes('Zambia'), `${path}: specific local page title`)
+    assert.notEqual(page.title, 'DigitalHood Zambia | Phones, Laptops, Accessories & Repairs')
+    assert.ok(page.description.length > 75, `${path}: meaningful description`)
+
+    const html = injectStorefrontInitialContent(template, path)
+    assert.ok(html.includes(`<h1>${page.heading.replace(/&/g, '&amp;')}</h1>`), `${path}: correct initial H1`)
+    assert.ok(html.includes('<a href="/'), `${path}: crawlable related links`)
+    assert.ok(page.links.every(({ href }) => href !== path), `${path}: no self-referencing category links`)
+  }
+})
