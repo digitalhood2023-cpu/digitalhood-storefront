@@ -16,6 +16,7 @@ test('fails closed for currency, missing totals, changed amounts and malformed n
     [499, 'USD', 499],
     [499, '', 499],
     [0, 'ZMW', 499],
+    [0, 'ZMW', 0],
     [NaN, 'ZMW', 499],
     [Infinity, 'ZMW', 499],
     [499, 'ZMW', NaN],
