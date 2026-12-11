@@ -34,5 +34,6 @@ test('pagination links are real URLs that preserve selected filters without dupl
   assert.equal(buildBrowsePageHref('/category/iphone', '?sort=newest&page=2&colour=black', 3), '/category/iphone?sort=newest&colour=black&page=3')
   assert.equal(buildBrowsePageHref('/shop', '?q=charger&page=2&page=8', 1), '/shop?q=charger')
   assert.equal(buildBrowsePageHref('/shop', '', 2), '/shop?page=2')
-  assert.throws(() => buildBrowsePageHref('/shop', '', 9999), RangeError)
+  assert.equal(buildBrowsePageHref('/shop', '', 1001), '/shop?page=1001')
+  assert.throws(() => buildBrowsePageHref('/shop', '', 1_000_001), RangeError)
 })
