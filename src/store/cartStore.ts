@@ -348,7 +348,7 @@ const getSellerInfo = (product: CartProduct) => {
     sellerFeedbackText:
       product.sellerFeedbackText ||
       product.seller?.feedbackText ||
-      (isDigitalHood ? '100% positive' : 'New seller'),
+      'Feedback not available',
   }
 }
 
