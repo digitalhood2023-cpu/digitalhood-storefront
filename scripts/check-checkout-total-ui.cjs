@@ -106,11 +106,11 @@ async function scenario(browser, authoritativeTotal, shouldRequestProvider) {
     await page.waitForFunction(() =>
       JSON.parse(localStorage.getItem('digitalhood-cart') || '{}')?.state?.items?.some(item => item.productId === 90110)
     )
-    // Header renders a desktop CartButton before the mobile CartButton.
-    // At 390px the desktop control can appear in the accessibility tree but
-    // be placed outside the viewport; use the mobile instance explicitly.
-    await page.getByRole('button', { name: 'Open cart' }).last().click()
-    await page.getByRole('link', { name: 'View cart', exact: true }).click()
+    // The real ProductPage addItem wrote the guest-cart record through
+    // Zustand. A fresh CartPage navigation must rehydrate that genuine record,
+    // as also covered by the existing variable-product browser suite. Avoid
+    // clicking header cart controls placed off-viewport at mobile width.
+    await page.goto(origin + '/cart', { waitUntil: 'domcontentloaded' })
     await page.getByRole('heading', { name: 'Cart', exact: true }).waitFor()
     await page.getByRole('button', { name: /Checkout 1 selected/ }).click()
     await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor({ timeout: 15000 }).catch(async () => {
