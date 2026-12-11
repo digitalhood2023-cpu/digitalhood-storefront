@@ -160,7 +160,7 @@ export function createCataloguePageSnapshot({
       const failure = failures.get(key)
       // A bounded stale snapshot avoids replacing genuine content with empty
       // markup while the catalogue or WAF is temporarily unavailable.
-      if (saved && age >= 0 && age <= staleMs) {
+      if (saved && !saved.outOfRange && age >= 0 && age <= staleMs) {
         if (!pending.has(key) && !(failure && now() < failure.retryAt)) {
           try { void start(pathname, page, key).catch(() => {}) }
           catch { /* The valid stale snapshot is still safe to serve. */ }
