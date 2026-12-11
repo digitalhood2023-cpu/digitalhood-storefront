@@ -1,4 +1,5 @@
 import { startPaymentConfirmationWatch } from '@/lib/paymentConfirmationWatch'
+import { isCheckoutAmountAligned } from '../../shared/checkoutAmount.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Elements } from '@stripe/react-stripe-js'
@@ -299,6 +300,9 @@ export default function CheckoutPage() {
   const checkoutOrderAttemptRef = useRef(createPaymentAttemptId())
   const checkoutCreationAttemptedRef = useRef(false)
   const createdRecoveryTokenRef = useRef('')
+  // Retain the actual server-created order quote for safe same-order retries.
+  // Never populate a reused quote from the current cart's estimate.
+  const createdOrderQuoteRef = useRef<{ amount: number; currency: string } | null>(null)
   const hasPrefilledAccountRef = useRef(false)
 
   const { customer, isAuthenticated } = useAccount()
@@ -466,6 +470,7 @@ export default function CheckoutPage() {
     checkoutOrderAttemptRef.current = createPaymentAttemptId()
     checkoutCreationAttemptedRef.current = false
     createdRecoveryTokenRef.current = ''
+    createdOrderQuoteRef.current = null
     setCreatedOrderId(null)
     setCreatedRecoveryToken('')
     setConfirmedDeliveryDate('')
@@ -1081,6 +1086,9 @@ export default function CheckoutPage() {
 
     const orderId = response.order.id
     const orderRef = response.order.number || String(orderId)
+    const orderAmount = Number(response.order.total ?? NaN)
+    const orderCurrency = String(response.order.currency || '').trim().toUpperCase()
+    createdOrderQuoteRef.current = { amount: orderAmount, currency: orderCurrency }
 
     setCreatedOrderId(orderId)
     createdRecoveryTokenRef.current = response.order.recoveryAccess?.token || ''
@@ -1098,8 +1106,8 @@ export default function CheckoutPage() {
       orderId,
       orderRef,
       recoveryToken: response.order.recoveryAccess?.token || '',
-      amount: Number(response.order.total || 0),
-      currency: String(response.order.currency || 'ZMW').toUpperCase(),
+      amount: orderAmount,
+      currency: orderCurrency,
     }
   }
 
@@ -1232,15 +1240,12 @@ export default function CheckoutPage() {
             orderId: createdOrderId,
             orderRef: orderNumber,
             recoveryToken: createdRecoveryToken,
-            amount: finalTotal,
-            currency: 'ZMW',
+            amount: createdOrderQuoteRef.current?.amount ?? NaN,
+            currency: createdOrderQuoteRef.current?.currency ?? '',
           }
         : await createOrderThroughPaymentsApi('card')
 
-    if (
-      Math.abs(order.amount - finalTotal) > 0.005 ||
-      order.currency !== 'ZMW'
-    ) {
+    if (!isCheckoutAmountAligned(order.amount, order.currency, finalTotal)) {
       throw new Error(
         'Your order total changed before payment. Review the order total and try again; your card was not charged.'
       )
@@ -1472,8 +1477,18 @@ export default function CheckoutPage() {
               orderId: createdOrderId,
               orderRef: orderNumber,
               recoveryToken: createdRecoveryToken,
+              amount: createdOrderQuoteRef.current?.amount ?? NaN,
+              currency: createdOrderQuoteRef.current?.currency ?? '',
             }
           : await createOrderThroughPaymentsApi(paymentMethod)
+
+      // Validate the server's authoritative order total before any provider
+      // approval prompt. A stale client subtotal must never initiate a charge.
+      if (paymentMethod === 'mobile' && !isCheckoutAmountAligned(order.amount, order.currency, finalTotal)) {
+        throw new Error(
+          'Your order total changed before Mobile Money payment. No approval request was sent. Review the existing order and checkout amount before paying.'
+        )
+      }
 
       if (paymentMethod === 'mobile') {
         const reference = `DH_ORDER_${order.orderId}`
