@@ -40,7 +40,7 @@
 | DH-SEO-009 | P1 | Sitemap accessible but Semrush reports missing/not crawlable. | OPEN | Infra/SEO / inspect crawler fetch, Cloudflare rules, sitemap content, GSC submission; do not remove a working sitemap. |
 | DH-SEO-010 | P1 | Product schema exists on samples despite Semrush's zero-schema summary. | MONITOR | SEO / Rich Results Test, validated offer price/availability/variant canonical, no duplicate JSON-LD. |
 | DH-SEO-011 | P1 | Broken link observations point to Cloudflare email-protection endpoint. | MONITOR | Infra/SEO / check real browser contact action, crawler user agent, email-obfuscation setting and inlinks. |
-| DH-SEO-012 | P1 | Internal links and pagination depth for indexable catalogue pages; some pages had only one inlink. | OPEN | Storefront/SEO / relevant links with distinct paginated URLs, no incorrect canonical-to-page-one rule. |
+| DH-SEO-012 | P1 | Main shop/category pagination used JS-only buttons and server/browser canonicals collapsed `?page=N` to page one. PR #85 supplies real links and page-aware metadata, preserves page N across async category hydration, and noindexes faceted/search URLs. Initial page N HTML still lacks actual page N product listings until JS loads. | MERGED_UNVERIFIED (pagination links/canonical); OPEN (server-rendered listings/live evidence) | Storefront/SEO / CI passed; verify deployment, Googlebot rendering and actual product grids across pages, plus non-JS discovery. Avoid blanket canonical-to-page-one for genuine product pages. |
 | DH-SEO-013 | P2 | The contact query's `subject=Seller%20support` is already percent-encoded; two missing-image-alt findings still require exact inlink sources. | OPEN (image alt); MONITOR (URL warning) | Content/SEO / fetch detailed image + inlink exports and correct only identified occurrences. |
 | DH-SEO-014 | P2 | Cloudflare robots Content-Signal syntax flagged by crawler; /llms.txt parser notice. | MONITOR | Infra / verify Googlebot access, do not confuse unknown crawler token or llms.txt with core SEO. |
 | DH-SEO-015 | P2 | Warnings: thin copy, duplicate titles, high HTML ratio, low unique links. | OPEN | Content + storefront / fix useful product/category content and taxonomy first, then recrawl. |
@@ -57,6 +57,7 @@
 | DH-SEO-026 | P1 | Password recovery, order-complete, and temporary utility URLs were indexable in some initial/SPA markup. PR #80 adds server + browser noindex parity for /forgot-password, /reset-password, /order-complete, /seller-feedback, /seller-resolutions and /visual-search. | MERGED_UNVERIFIED | SEO / check actual HTTP X-Robots-Tag/HTML and rendered DOM after deployment, leave legitimate public policy pages indexable. |
 | DH-SEC-027 | P0 | Payments backend audit on 2026-12-11 found **9 production dependency advisories (2 critical, 6 high, 1 moderate)**. PR #105 on `digitalhood-payments` patches body-parser, cross-spawn, follow-redirects, multer, nodemailer, proxy-addr, qs and sharp. Isolated npm ci/839-test suite/high-threshold audit passed with 0 vulnerabilities; all four PR CI jobs have now passed and PR #105 is merged into main (SHA a020aa5e3db7). | MERGED_UNVERIFIED | Payments engineering / full four-job CI passed; stage email/upload compatibility, verify deployed versions and re-audit after release. |
 | DH-WOO-028 | P1 | Payments PR #105 disposable MariaDB/WooCommerce CI job failed loading `DigitalHood\\Variations\\Guard` after an early `wp_woocommerce_attribute_taxonomies` missing-table error; no live WooCommerce database was contacted. The disposable CI bootstrap was corrected to provision WooCommerce's early attribute table before activation; all four Payments CI jobs now pass on PR #105. | MERGED_UNVERIFIED (CI-only change; passing in isolated fixture) | Payments engineering / maintain isolated Woo tests in CI; confirm staging variation/category changes separately. No production Woo schema was modified. Do not infer production plugin outage. |
+| DH-SEO-029 | P1 | The initial server-rendered HTML on `?page>=2` now has a unique heading but does not fetch actual requested product listings, while the hydrated React app displays the correct page. Non-JS crawlers and users may not discover these deeper product links. | OPEN | Storefront / plan bounded, public-only paginated SSR product links with API timeout/caching and failure safety. Add HTML snapshot tests for page N before calling deeper-page crawlability complete. |
 
 
 ## Merge checkpoint — 2026-12-11
@@ -88,6 +89,14 @@
 6. This state file.
 
 **Quality gate:** Both required PR workflows passed and PR #77 was merged. A release can only be marked DONE after live production and search validation.
+
+## Sixth remediation checkpoint — 2026-12-11 (pagination PR #85)
+
+- **Storefront PR #85 MERGED:** [PR #85](https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/85), squash commit `f681335dd0e2d581d2d4ad9f45274e08faac9f3e`. Added native/copyable page-number and Prev/Next links; shared query-aware server+hydrated canonical and page titles; noindex for query refinements and `/search`; page selection no longer silently resets to page one when category IDs arrive.
+- **Test evidence:** [Storefront verification 48723810004](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48723810004) and [browser acceptance 48723809992](https://github.com/digitalhood2023-cpu/digitalhood-storefront/actions/runs/48723809992) passed. Browser fixture specifically confirmed **SSR page-two canonical and unique heading, hydrated page two after delayed category load, next-page navigation and filtered noindex**. The synthetic API fixtures did not contact production.
+- **Indexing limitations:** Page-N initial HTML still provides a heading, category links and no repeated page-one featured items, but **does not embed the real page-N product links before JavaScript**. Future work DH-SEO-029 should supply safe, bounded page-specific SSR content before treating discovery complete for non-JS crawlers.
+- **Live verification blocker:** Anonymous GitHub runner previously received Cloudflare 403; another live web-access attempt on 2026-12-11 could not fetch `/category/pc-laptops?page=2`, `/category/screen-protectors` or `/sitemap.xml` at all. This **does not prove verified Googlebot is blocked**. No production change or Cloudflare settings update was made.
+- **No customer or seller data changed.** The fix is merged into the repository, not proven deployed to the live store.
 
 ## Fifth remediation checkpoint — 2026-12-11 (payments PR #105)
 
@@ -143,6 +152,7 @@
 - [x] Source-level test-product lookup and transient-SEO regression checks passed in PR #80 CI; public live validation pending.
 - [x] Source-level seller-rating default regression checks passed in PR #81 CI; real seller review display pending live validation.
 - [x] Read-only catalogue audit code and fixture tests passed in PR #83; running on live API and human product-data cleanup pending.
+- [x] Source and fixture-browser checks passed for page-specific canonical and crawlable hydrated pager links (PR #85); initial full product HTML and live Google indexing still pending.
 - [ ] Re-crawl all intended public URLs; compare dated before/after reports without treating purposeful `noindex` as a defect.
 
 ## How to resume
