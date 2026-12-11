@@ -51,6 +51,126 @@ const categoryPages = {
     'Browse power adapters for vehicles. Check the vehicle input and the output required by your phone, laptop or other device.',
     ['/category/laptop-charger', '/category/charger-head', '/category/accessories'],
   ],
+  '/category/games': [
+    "Video games", "Video Games in Zambia",
+    "Browse video games offered by DigitalHood marketplace sellers. Check the platform, edition, region and product condition before ordering.",
+    ["/category/console","/shop","/categories"],
+  ],
+  '/category/chargers': [
+    "Chargers", "Chargers in Zambia",
+    "Compare phone and device chargers from marketplace sellers in Zambia. Verify charging wattage, port type and compatibility before ordering.",
+    ["/category/charger-head","/category/laptop-charger","/category/chargers-2"],
+  ],
+  '/category/screen-protectors': [
+    "Screen protectors", "Screen Protectors in Zambia",
+    "Shop screen protectors for supported phones and tablets. Match the screen size, model and protector type to your device.",
+    ["/phone-accessories-zambia","/category/iphone-case","/category/accessories"],
+  ],
+  '/category/trackers': [
+    "Bluetooth and smart trackers", "Smart Trackers in Zambia",
+    "Browse item trackers and compatible accessories. Check battery type, network compatibility and supported devices.",
+    ["/category/accessories","/shop","/categories"],
+  ],
+  '/category/lcd': [
+    "Replacement LCD screens", "Replacement LCD Screens in Zambia",
+    "Find replacement LCD displays for phones and devices. Confirm the exact model, display technology and part compatibility.",
+    ["/category/smartphone-parts","/screen-repair-zambia","/services/repair"],
+  ],
+  '/category/camera-protector': [
+    "Camera protectors", "Phone Camera Protectors in Zambia",
+    "Browse camera lens protectors for phones. Confirm exact model fit and protector material before ordering.",
+    ["/category/screen-protectors","/phone-accessories-zambia","/category/accessories"],
+  ],
+  '/category/cases': [
+    "Phone and device cases", "Phone Cases in Zambia",
+    "Browse protective cases for phones and other devices. Select a case made for the exact device model and preferred material.",
+    ["/category/iphone-case","/category/casing","/phone-accessories-zambia"],
+  ],
+  '/category/casing': [
+    "Replacement casings", "Device Replacement Casings in Zambia",
+    "Find replacement housings and casings. Confirm the device model, part fit and condition with the seller.",
+    ["/category/smartphone-housing","/category/smartphone-parts","/services/repair"],
+  ],
+  '/category/bluetooth': [
+    "Bluetooth accessories", "Bluetooth Accessories in Zambia",
+    "Compare Bluetooth accessories for phones and computers. Review supported versions, range, power and device compatibility.",
+    ["/category/wireless-earphones","/headphones-zambia","/category/accessories"],
+  ],
+  '/category/console': [
+    "Gaming consoles", "Gaming Consoles in Zambia",
+    "Browse gaming consoles and related devices from marketplace sellers. Compare storage, model, included accessories and condition.",
+    ["/category/games","/shop","/categories"],
+  ],
+  '/category/power-cable': [
+    "Power cables", "Power Cables in Zambia",
+    "Find power cables for compatible devices. Check connector type, electrical rating and length before purchase.",
+    ["/category/laptop-charger","/category/chargers-2","/category/accessories"],
+  ],
+  '/category/car-accessories': [
+    "Car accessories", "Car Accessories in Zambia",
+    "Browse technology accessories for vehicles. Check power requirements, fit and device compatibility before ordering.",
+    ["/category/car-adapter","/category/chargers","/shop"],
+  ],
+  '/category/printers': [
+    "Printers", "Printers in Zambia",
+    "Compare printers offered by marketplace sellers in Zambia. Check printing technology, connection type and consumables.",
+    ["/category/pc-laptops","/shop","/categories"],
+  ],
+  '/category/aux': [
+    "Audio cables and AUX adapters", "AUX Cables and Audio Adapters in Zambia",
+    "Find AUX cables and audio adapters. Check connector types, direction and supported audio devices.",
+    ["/category/bluetooth","/headphones-zambia","/shop"],
+  ],
+  '/category/microphone': [
+    "Microphones", "Microphones in Zambia",
+    "Compare microphones for calls, recording and events. Check connection type, compatibility and included accessories.",
+    ["/headphones-zambia","/category/bluetooth","/shop"],
+  ],
+  '/category/phones': [
+    "Mobile phones", "Mobile Phones in Zambia",
+    "Browse mobile phones from marketplace sellers. Compare models, storage, condition and seller warranty.",
+    ["/category/smartphones","/iphone-zambia","/samsung-phones-zambia"],
+  ],
+  '/category/smartphones': [
+    "Smartphones", "Smartphones in Zambia",
+    "Compare smartphones by model, storage and condition. Review product details, availability and seller terms.",
+    ["/category/phones","/iphone-zambia","/samsung-phones-zambia"],
+  ],
+  '/category/chargers-2': [
+    "Charging adapters", "Charging Adapters in Zambia",
+    "Explore phone and laptop charging adapters. Check plug type, wattage, supported standards and device compatibility.",
+    ["/category/charger-head","/category/laptop-charger","/category/chargers"],
+  ],
+  '/category/wireless-earphones': [
+    "Wireless earphones", "Wireless Earphones in Zambia",
+    "Browse wireless earbuds and earphones. Compare battery life, Bluetooth compatibility, microphone and charging case.",
+    ["/category/headphones","/category/bluetooth","/shop"],
+  ],
+  '/category/battery': [
+    "Replacement batteries", "Replacement Batteries in Zambia",
+    "Find batteries for supported devices. Verify part numbers, capacity, condition and installation requirements.",
+    ["/category/smartphone-parts","/category/accessories","/shop"],
+  ],
+  '/category/smartphone-housing': [
+    "Smartphone housings", "Smartphone Replacement Housings in Zambia",
+    "Browse replacement phone housings and frames. Confirm exact model compatibility and included parts.",
+    ["/category/casing","/category/smartphone-parts","/screen-repair-zambia"],
+  ],
+  '/category/sunglasses': [
+    "Sunglasses", "Sunglasses in Zambia",
+    "Browse sunglasses offered by marketplace sellers. Review material, fit, colour and product details.",
+    ["/shop","/categories","/category/accessories"],
+  ],
+  '/category/iphone-case': [
+    "iPhone cases", "iPhone Cases in Zambia",
+    "Find iPhone protective cases and covers. Check exact iPhone model, material, finish and accessory compatibility.",
+    ["/category/cases","/iphone-zambia","/phone-accessories-zambia"],
+  ],
+  '/category/macbook': [
+    "MacBooks and accessories", "MacBooks and Accessories in Zambia",
+    "Browse MacBooks and related accessories. Check exact model, year, processor, condition and included charger.",
+    ["/category/pc-laptops","/category/laptop-charger","/laptops-zambia"],
+  ],
 }
 
 export const storefrontCategoryPaths = Object.freeze(Object.keys(categoryPages))
