@@ -5,6 +5,7 @@ import { getPublicPolicy } from './supportPages.js'
 import { buildServiceSeo } from './servicePages.js'
 import { getPilotProductContent } from '../shared/pilotProductContent.js'
 import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
+import { cleanCatalogueText } from '../shared/catalogueText.js'
 import { getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
 
 const SITE = 'https://store.digitalhood.info'
@@ -86,7 +87,7 @@ async function fetchPublicProduct(slug) {
 }
 
 function shortDescription(value, limit) {
-  const description = text(value).replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim()
+  const description = cleanCatalogueText(value, 10000)
   if (description.length <= limit) return description
   const prefix = description.slice(0, limit - 1)
   const wordEnd = prefix.lastIndexOf(' ')
@@ -136,8 +137,8 @@ function productGraph(product, path, sellerCanonicalUrl = '', canonicalUrl = '')
   ].filter(Boolean).map((item) => absolute(item))))
   const schema = {
     '@type': 'Product', '@id': `${url}#product`, url,
-    name: text(product?.name),
-    description: text(product?.shortDescription || product?.short_description || product?.description || product?.name),
+    name: cleanCatalogueText(product?.name, 240),
+    description: cleanCatalogueText(product?.shortDescription || product?.short_description || product?.description || product?.name, 10000),
     image: images, productID: `woocommerce:${product?.id}`,
     ...(product?.sku ? { sku: product.sku } : {}),
     ...(product?.gtin || product?.ean ? { gtin: product.gtin || product.ean } : {}),
@@ -175,7 +176,7 @@ async function productSeo(slug, options = {}) {
   }
 
   const pilot = getPilotProductContent(canonicalSlug)
-  const title = pilot?.title || text(product.name)
+  const title = pilot?.title || cleanCatalogueText(product.name, 240)
   const description = pilot?.description || shortDescription(product.shortDescription || product.short_description || product.description, 420) || `View ${title} on DigitalHood Marketplace Zambia.`
   const image = absolute(product.imageOriginal || product.imageLarge || product.image, IMAGE)
   const stock = availability(product)
