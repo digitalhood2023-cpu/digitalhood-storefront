@@ -68,3 +68,20 @@ test('supplier shortcodes and double-encoded text cannot leak into Product SEO m
   assert.match(markup, /<title>Clear &amp; Flexible Case \| DigitalHood<\/title>/)
   assert.doesNotMatch(markup, /xlmodel|\[photo\]|\[0000\]|&amp;amp;/i)
 })
+
+test('account recovery and private utility pages are noindex at initial HTTP render', async () => {
+  for (const path of [
+    '/forgot-password', '/reset-password', '/order-complete',
+    '/seller-feedback', '/seller-resolutions', '/visual-search/temporary-search',
+  ]) {
+    const seo = await buildServerSeo(path)
+    assert.equal(seo.noindex, true, path)
+    const html = injectSeo('<head></head>', seo)
+    assert.match(html, /<meta name="robots" content="noindex,nofollow" \/>/, path)
+    assert.doesNotMatch(html, /data-digitalhood-json-ld="page"/, path)
+  }
+  for (const path of ['/shop', '/category/pc-laptops', '/returns', '/about']) {
+    const seo = await buildServerSeo(path)
+    assert.equal(seo.noindex, false, path)
+  }
+})
