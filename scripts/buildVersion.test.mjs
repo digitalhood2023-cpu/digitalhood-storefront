@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { chooseBuildCommit, formatBuildStamp } from './write-build-version.mjs'
 
 const sha = 'abcde01234abcde01234abcde01234abcde01234'
@@ -23,4 +25,15 @@ test('format is minimal, unambiguous, UTC-only and excludes secrets', () => {
   assert.doesNotMatch(formatted, /token|password|secret|email|hostname/i)
   assert.throws(() => formatBuildStamp({sha:'untrusted', source:'git'}, '2026-12-11'), /SHA/)
   assert.throws(() => formatBuildStamp({sha, source:'git'}, 'nonsense'), /timestamp/)
+})
+
+test('Docker builder stamps the chosen Coolify source revision from an immutable dependency lock', () => {
+  const dockerfile = readFileSync(resolve('Dockerfile'), 'utf8')
+  const ignore = readFileSync(resolve('.dockerignore'), 'utf8')
+  assert.match(ignore, /^\.git$/m, 'Build context must not leak Git internals')
+  assert.match(dockerfile, /ARG SOURCE_COMMIT\s*\nRUN npm run build/)
+  assert.match(dockerfile, /RUN npm ci --no-audit --no-fund/)
+  assert.match(dockerfile, /RUN npm ci --omit=dev --no-audit --no-fund/)
+  assert.match(dockerfile, /COPY --from=build \/app\/dist \.\/dist/)
+  assert.doesNotMatch(dockerfile, /RUN npm install/)
 })
