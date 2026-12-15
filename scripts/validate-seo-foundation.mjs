@@ -100,7 +100,19 @@ assert(serverSeo.includes("'@type': 'Product'"), 'server-rendered product JSON-L
 assert(serverSeo.includes("'@type': 'OnlineStore'"), 'server-rendered store JSON-LD is missing')
 assert(serverSeo.includes(".replace(/</g, '\\\\u003c')"), 'server JSON-LD must escape HTML opening brackets')
 assert(!serverSeo.includes('SearchAction'), 'server must not emit retired SearchAction markup')
-assert(!server.includes('resolveSellerDomainForKey'), 'central seller pages must remain on the marketplace origin')
+// A read-only seller-domain lookup for canonical metadata or sitemap selection
+// is not a shopper navigation redirect. Retain the marketplace-origin
+// invariant, and enforce actual 200/no-Location behavior in HTTP smoke tests.
+const centralHtmlStart = server.indexOf('const seo = await buildServerSeo(req.path, { search: requestedSearch });')
+const centralHtmlEnd = server.indexOf("console.error('HTML SEO rendering failed:'", centralHtmlStart)
+const centralHtml = server.slice(centralHtmlStart, centralHtmlEnd)
+assert(
+  centralHtmlStart >= 0 && centralHtmlEnd > centralHtmlStart &&
+    centralHtml.includes("return res.type('html').send(html)") &&
+    !/res\s*\.\s*redirect\s*\(/.test(centralHtml) &&
+    !/resolveSellerDomainForKey\s*\(/.test(centralHtml),
+  'central seller pages must remain on the marketplace origin; canonical metadata must not redirect shoppers'
+)
 assert(serverSeo.includes('seo.canonicalUrl || absolute'), 'server SEO must support branded seller canonical URLs')
 assert(sellerDomainServer.includes('isSafeSellerDomainUrl'), 'seller canonical redirects must validate the marketplace suffix')
 

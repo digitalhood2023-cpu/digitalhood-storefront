@@ -61,8 +61,25 @@ jobs:
                 total: 1,
               }))
             }
+            const key = 'smoke-test-shop'
+            const hostname = 'smoke-test-shop.store.digitalhood.info'
+            const seller = { key, storeName: 'Smoke Test Shop', tagline: 'Public test fixture' }
+            if (request.url.startsWith('/api/public/storefront-hosts/seller/' + key) ||
+                request.url.startsWith('/api/public/storefront-hosts/resolve?host=' + hostname)) {
+              return response.end(JSON.stringify({
+                success: true, redirect: false, seller,
+                domain: {
+                  publicSellerKey: key, kind: 'canonical', isCanonical: true,
+                  availability: 'active', hostname, canonicalHostname: hostname,
+                  url: 'https://' + hostname, canonicalUrl: 'https://' + hostname,
+                },
+              }))
+            }
+            if (request.url === '/api/public/sellers/' + key) {
+              return response.end(JSON.stringify({ seller }))
+            }
             response.end(JSON.stringify({
-              products: [{ id: 1, slug: 'smoke-test-product', status: 'publish' }],
+              products: [{ id: 1, slug: 'smoke-test-product', status: 'publish', sellerKey: key }],
               total: 1,
               totalPages: 1,
             }))
@@ -90,6 +107,25 @@ jobs:
           grep -F 'https://store.digitalhood.info/shop' /tmp/sitemap.xml
           grep -F 'https://store.digitalhood.info/sell' /tmp/sitemap.xml
           grep -F 'https://store.digitalhood.info/product/smoke-test-product' /tmp/sitemap.xml
+          if grep -F '<loc>https://store.digitalhood.info/seller/smoke-test-shop</loc>' /tmp/sitemap.xml; then
+            echo 'Duplicate seller profile remains in the marketplace sitemap despite a verified branded canonical.'
+            exit 1
+          fi
+
+          # A canonical link must not navigate marketplace customers away.
+          status=$(curl -fsS -D /tmp/central-seller-headers.txt -o /tmp/central-seller.html -w '%{http_code}' http://127.0.0.1:3000/seller/smoke-test-shop)
+          test "$status" = 200
+          if grep -i '^location:' /tmp/central-seller-headers.txt; then
+            echo 'Central seller page redirected shoppers unexpectedly.'
+            exit 1
+          fi
+          grep -F 'rel="canonical" href="https://smoke-test-shop.store.digitalhood.info/"' /tmp/central-seller.html
+          grep -F 'property="og:url" content="https://smoke-test-shop.store.digitalhood.info/"' /tmp/central-seller.html
+
+          # The same verified seller host is self-canonical even with tracking parameters.
+          status=$(curl -fsS -H 'Host: smoke-test-shop.store.digitalhood.info' -o /tmp/branded-seller.html -w '%{http_code}' 'http://127.0.0.1:3000/?utm_source=fixture')
+          test "$status" = 200
+          grep -F 'rel="canonical" href="https://smoke-test-shop.store.digitalhood.info/"' /tmp/branded-seller.html
 
           curl -fsS http://127.0.0.1:3000/shops > /tmp/shops.html
           grep -F '<h1>Marketplace shops</h1>' /tmp/shops.html
