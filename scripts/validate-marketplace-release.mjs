@@ -598,13 +598,23 @@ assert(
     storefrontServer.includes("sameSite: 'lax'"),
   'seller-domain commerce must keep seller products/cart local and use the server-bound secure checkout handoff'
 )
+// The public seller-domain resolver is permitted for sitemap/canonical
+// metadata, but must never cause automatic shopper navigation. The SEO
+// validator and HTTP smoke tests also enforce a central 200/no-Location.
+const centralSellerResponseStart = storefrontServer.indexOf('const seo = await buildServerSeo(req.path, { search: requestedSearch });')
+const centralSellerResponseEnd = storefrontServer.indexOf("console.error('HTML SEO rendering failed:'", centralSellerResponseStart)
+const centralSellerResponse = storefrontServer.slice(centralSellerResponseStart, centralSellerResponseEnd)
 assert(
   sellerStore.includes('Visit our store') &&
     sellerStore.includes('target="_blank"') &&
     sellerStore.includes('setStorefrontUrl') &&
     !sellerStore.includes('window.location.replace(destination.toString())') &&
-    !storefrontServer.includes('resolveSellerDomainForKey') &&
-    !storefrontServer.includes('const sellerMatch = req.path.match'),
+    !storefrontServer.includes('const sellerMatch = req.path.match') &&
+    centralSellerResponseStart >= 0 &&
+    centralSellerResponseEnd > centralSellerResponseStart &&
+    centralSellerResponse.includes("return res.type('html').send(html)") &&
+    !/res\s*\.\s*redirect\s*\(/.test(centralSellerResponse) &&
+    !/resolveSellerDomainForKey\s*\(/.test(centralSellerResponse),
   'central seller pages must remain in the marketplace and expose the branded domain only as a new-tab link'
 )
 assert(
