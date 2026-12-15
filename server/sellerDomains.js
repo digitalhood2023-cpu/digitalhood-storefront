@@ -48,7 +48,7 @@ export function isSafeSellerDomainUrl(value = '', suffix = DEFAULT_SUFFIX) {
   }
 }
 
-async function fetchJson(path, { apiBase = DEFAULT_API, suffix = DEFAULT_SUFFIX } = {}) {
+async function fetchJson(path, { apiBase = DEFAULT_API, suffix = DEFAULT_SUFFIX, signal } = {}) {
   const key = `${apiBase}|${path}`
   const cached = cache.get(key)
 
@@ -61,7 +61,7 @@ async function fetchJson(path, { apiBase = DEFAULT_API, suffix = DEFAULT_SUFFIX 
 
   try {
     const response = await fetch(`${String(apiBase).replace(/\/+$/, '')}${path}`, {
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
       headers: { Accept: 'application/json' },
     })
     if (!response.ok) return null

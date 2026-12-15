@@ -21,7 +21,6 @@ import {
 
 import Header from '@/sections/Header'
 import Footer from '@/sections/Footer'
-import SEO from '@/components/SEO'
 import SellerStoreSearchAutocomplete from '@/components/search/SellerStoreSearchAutocomplete'
 import DigitalHoodMark from '@/components/DigitalHoodMark'
 import { Button } from '@/components/ui/button'
@@ -649,16 +648,7 @@ export default function SellerStorePage() {
 
   return (
     <div className="flex min-h-[100svh] flex-col bg-gray-50">
-      <SEO
-        title={seller?.storeName || 'Seller Store'}
-        description={
-          seller?.tagline ||
-          seller?.description ||
-          'Shop verified seller products on DigitalHood Marketplace Zambia.'
-        }
-        path={sellerKey ? `/seller/${sellerKey}` : '/seller'}
-      />
-
+      {/* MarketplaceSEO owns the seller canonical and structured metadata. */}
       <Header />
 
       <main>

@@ -143,3 +143,32 @@ test('sitemap stops the cold refresh at the shared deadline', async () => {
   await assert.rejects(sitemap.getSitemap(), { name: 'AbortError' })
   assert.deepEqual(sitemap.requests, [1])
 })
+
+test('sitemap omits only seller profiles with a confirmed same-seller active branded canonical', async () => {
+  const products = [
+    { id: 1, slug: 'branded-item', sellerKey: 'branded-shop' },
+    { id: 2, slug: 'central-item', sellerKey: 'central-shop' },
+    { id: 3, slug: 'uncertain-item', sellerKey: 'uncertain-shop' },
+    { id: 4, slug: 'another-branded-item', sellerKey: 'branded-shop' },
+  ]
+  const lookups = []
+  const sitemap = fixture(() => Promise.resolve(pageResponse(products, products.length, 1)), {
+    resolveDomain: async key => {
+      lookups.push(key)
+      if (key === 'central-shop') return null
+      if (key === 'uncertain-shop') throw new Error('temporary failure')
+      const hostname = 'fixture-shop.store.digitalhood.info'
+      return { success: true, seller: { key }, domain: {
+        publicSellerKey: key, kind: 'canonical', isCanonical: true, availability: 'active',
+        hostname, canonicalHostname: hostname, url: 'https://' + hostname, canonicalUrl: 'https://' + hostname,
+      } }
+    },
+  })
+  const result = await sitemap.getSitemap()
+  assert.deepEqual(lookups.sort(), ['branded-shop', 'central-shop', 'uncertain-shop'])
+  assert.doesNotMatch(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/seller\/branded-shop<\/loc>/)
+  assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/seller\/central-shop<\/loc>/)
+  assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/seller\/uncertain-shop<\/loc>/)
+  assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/product\/branded-item<\/loc>/)
+  assert.equal(result.productCount, 4)
+})

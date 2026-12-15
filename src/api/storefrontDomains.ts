@@ -46,12 +46,12 @@ async function domainFetch<T>(path: string): Promise<T> {
   const payload = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    throw new Error(
+    throw Object.assign(new Error(
       payload?.error ||
         (response.status === 404
           ? 'This marketplace store is not available.'
           : 'Unable to load this marketplace store.')
-    )
+    ), { status: response.status })
   }
 
   return payload as T
@@ -95,14 +95,26 @@ export async function resolveSellerStorefrontHostname(hostname: string) {
   return request
 }
 
+type SellerDomainLookup = {
+  success: boolean
+  domain: SellerStorefrontDomain
+  seller: { key: string; storeName: string }
+}
+const sellerDomainRequests = new Map<string, Promise<SellerDomainLookup>>()
+
 export async function fetchSellerStorefrontDomain(sellerKey: string) {
-  const payload = await domainFetch<{
-    success: boolean
-    domain: SellerStorefrontDomain
-    seller: { key: string; storeName: string }
-  }>(
-    `/api/public/storefront-hosts/seller/${encodeURIComponent(sellerKey)}`
-  )
-  assertSafeDomain(payload.domain)
-  return payload
+  const key = String(sellerKey || '').trim()
+  const pending = sellerDomainRequests.get(key)
+  if (pending) return pending
+
+  const request = domainFetch<SellerDomainLookup>(
+    `/api/public/storefront-hosts/seller/${encodeURIComponent(key)}`
+  ).then((payload) => {
+    assertSafeDomain(payload.domain)
+    return payload
+  }).finally(() => {
+    sellerDomainRequests.delete(key)
+  })
+  sellerDomainRequests.set(key, request)
+  return request
 }

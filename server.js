@@ -15,6 +15,7 @@ import {
 import {
   parseSellerDomainHostname,
   resolveSellerDomainHostname,
+  resolveSellerDomainForKey,
 } from './server/sellerDomains.js';
 import { createGoogleMerchantFeedService } from './server/googleMerchantFeed.js';
 import { createHomeDiscoveryService } from './server/homeDiscovery.js';
@@ -57,6 +58,8 @@ const sellerDirectory = createSellerDirectorySnapshot({ apiBase: PAYMENTS_API_UR
 const sitemap = createSitemapService({
   apiBase: PAYMENTS_API_URL,
   marketplaceOrigin: MARKETPLACE_ORIGIN,
+  sellerDomainSuffix: SELLER_STOREFRONT_SUFFIX,
+  resolveDomain: (key, signal) => resolveSellerDomainForKey(key, { apiBase: PAYMENTS_API_URL, suffix: SELLER_STOREFRONT_SUFFIX, signal }),
 });
 const cataloguePageSnapshots = createCataloguePageSnapshot({ apiBase: PAYMENTS_API_URL });
 
