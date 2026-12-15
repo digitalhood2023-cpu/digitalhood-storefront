@@ -143,3 +143,41 @@ test('sitemap stops the cold refresh at the shared deadline', async () => {
   await assert.rejects(sitemap.getSitemap(), { name: 'AbortError' })
   assert.deepEqual(sitemap.requests, [1])
 })
+
+test('sitemap follows complete Woo source pages even when public visibility filters every first or middle row', async () => {
+  const product = { id: 201, slug: 'visible-final-item', sellerKey: 'public-shop' }
+  const sitemap = fixture(page => Promise.resolve(Response.json({
+    products: page === 3 ? [product] : [],
+    total: 201, totalPages: 3,
+    sourcePagination: { page, perPage: 100, returnedCount: page === 3 ? 1 : 100, filteredCount: page === 3 ? 0 : 100 },
+  })))
+  const result = await sitemap.getSitemap()
+  assert.deepEqual(sitemap.requests, [1, 2, 3])
+  assert.equal(result.productCount, 1)
+  assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/product\/visible-final-item<\/loc>/)
+  assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/seller\/public-shop<\/loc>/)
+})
+
+test('source pagination accepts partial visible rows without weakening completeness or duplicate checks', async () => {
+  const first = [{ id: 1, slug: 'first-visible' }, { id: 2, slug: 'second-visible' }]
+  const last = [{ id: 101, slug: 'last-visible' }]
+  const createPage = (page, override = {}) => ({
+    products: page === 1 ? first : last, total: 101, totalPages: 2,
+    sourcePagination: { page, perPage: 100, returnedCount: page === 1 ? 100 : 1, filteredCount: page === 1 ? 98 : 0 },
+    ...override,
+  })
+  const good = fixture(page => Promise.resolve(Response.json(createPage(page))))
+  assert.equal((await good.getSitemap()).productCount, 3)
+  const cases = [
+    [1, { sourcePagination: { page: 1, perPage: 100, returnedCount: 99, filteredCount: 97 } }, /inconsistent source pagination/],
+    [1, { sourcePagination: { page: 1, perPage: 100, returnedCount: 100, filteredCount: 99 } }, /inconsistent source pagination/],
+    [1, { sourcePagination: null }, /inconsistent source pagination/],
+    [2, { sourcePagination: undefined }, /incomplete page/],
+    [2, { products: [{ id: 1, slug: 'duplicate' }] }, /duplicate product IDs/],
+    [2, { total: 102, sourcePagination: { page: 2, perPage: 100, returnedCount: 2, filteredCount: 1 } }, /catalogue changed/],
+  ]
+  for (const [badPage, override, error] of cases) {
+    const sitemap = fixture(page => Promise.resolve(Response.json(createPage(page, page === badPage ? override : {}))))
+    await assert.rejects(sitemap.getSitemap(), error)
+  }
+})

@@ -62,7 +62,25 @@ async function fetchCataloguePage(fetchImpl, url, signal) {
   ) {
     throw new Error('Sitemap catalogue returned invalid pagination.')
   }
-  return { products: data.products, total, totalPages }
+  let sourcePagination = null
+  if (data.sourcePagination !== undefined) {
+    const source = data.sourcePagination
+    const page = readCount(source?.page)
+    const perPage = readCount(source?.perPage)
+    const returnedCount = readCount(source?.returnedCount)
+    const filteredCount = readCount(source?.filteredCount)
+    const requestedPage = Number(url.searchParams.get('page'))
+    if (page !== requestedPage || perPage !== PAGE_SIZE ||
+        totalPages !== Math.ceil(total / perPage) ||
+        page > Math.max(1, totalPages) ||
+        returnedCount !== Math.min(perPage, Math.max(0, total - (page - 1) * perPage)) ||
+        !Number.isFinite(filteredCount) ||
+        returnedCount !== data.products.length + filteredCount) {
+      throw new Error('Sitemap catalogue returned inconsistent source pagination.')
+    }
+    sourcePagination = { page, perPage, returnedCount, filteredCount }
+  }
+  return { products: data.products, total, totalPages, sourcePagination }
 }
 
 async function fetchCatalogue({ apiBase, deadlineMs, fetchImpl }) {
@@ -81,28 +99,35 @@ async function fetchCatalogue({ apiBase, deadlineMs, fetchImpl }) {
     const first = await getPage(1)
     if (first.total === 0 && first.products.length === 0 && first.totalPages <= 1) return []
 
-    const pageSize = first.products.length
+    // WooCommerce's source totals can exceed the number of public rows after
+    // visibility filtering. Require explicit source evidence before accepting
+    // a short/empty page. Older API deployments keep the original strict rule.
+    const hasSourcePagination = first.sourcePagination !== null
+    const pageSize = first.sourcePagination?.perPage ?? first.products.length
     if (pageSize === 0 || first.totalPages !== Math.ceil(first.total / pageSize)) {
       throw new Error('Sitemap catalogue returned an incomplete first page.')
     }
     const products = [...first.products]
+    let sourceCount = first.sourcePagination?.returnedCount ?? first.products.length
     for (let page = 2; page <= first.totalPages; page += PAGE_CONCURRENCY) {
       const count = Math.min(PAGE_CONCURRENCY, first.totalPages - page + 1)
       const pages = await Promise.all(Array.from({ length: count }, (_, index) => getPage(page + index)))
       for (const result of pages) {
-        const expectedCount = Math.min(pageSize, first.total - products.length)
+        const expectedCount = Math.min(pageSize, first.total - sourceCount)
         if (
           result.total !== first.total || result.totalPages !== first.totalPages ||
-          result.products.length !== expectedCount
+          (result.sourcePagination !== null) !== hasSourcePagination ||
+          (result.sourcePagination?.returnedCount ?? result.products.length) !== expectedCount
         ) {
           throw new Error('Sitemap catalogue changed or returned an incomplete page.')
         }
+        sourceCount += result.sourcePagination?.returnedCount ?? result.products.length
         products.push(...result.products)
       }
     }
 
     const ids = new Set(products.map(product => readCount(product?.id)))
-    if (products.length !== first.total || ids.has(NaN) || ids.has(0) || ids.size !== products.length) {
+    if (sourceCount !== first.total || ids.has(NaN) || ids.has(0) || ids.size !== products.length) {
       throw new Error('Sitemap catalogue returned missing or duplicate product IDs.')
     }
     return products
