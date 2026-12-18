@@ -2,6 +2,7 @@ import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
 import { storefrontCategoryPaths } from '../shared/storefrontInitialPages.js'
 import { SERVICE_PAGES } from './servicePages.js'
 import { SUPPORT_ALIASES } from './supportPages.js'
+import { getActiveSellerCanonical } from '../shared/sellerCanonical.js'
 
 const PAGE_SIZE = 100
 const MAX_SITEMAP_PAGES = 100
@@ -119,9 +120,37 @@ function encodePathPart(value) {
     : ''
 }
 
-function buildSitemap(products, marketplaceOrigin) {
+// Do not send cross-host URLs in the marketplace sitemap. Only omit a
+// marketplace profile when its active branded canonical is confirmed.
+// Bound new API work; a failure or budget limit leaves the existing URL
+// discoverable instead of silently losing a seller from the sitemap.
+async function findBrandedSellers(keys, resolveDomain, suffix) {
+  const branded = new Set()
+  if (!resolveDomain || !keys.size) return branded
+  const candidates = [...keys].slice(0, 100)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 4000)
+  let cursor = 0
+  try {
+    await Promise.all(Array.from({ length: Math.min(5, candidates.length) }, async () => {
+      while (!controller.signal.aborted && cursor < candidates.length) {
+        const key = candidates[cursor++]
+        try {
+          const result = await resolveDomain(key, controller.signal)
+          if (getActiveSellerCanonical(result, key, suffix)) branded.add(key)
+        } catch { /* keep the existing marketplace profile when uncertain */ }
+      }
+    }))
+    return branded
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix) {
   const paths = new Set(PUBLIC_ROUTES)
   const productPaths = new Set()
+  const sellerKeys = new Set()
   for (const product of products) {
     const status = String(product.status ?? '').toLowerCase()
     const visibility = String(product.catalogVisibility ?? product.catalog_visibility ?? '').toLowerCase()
@@ -129,8 +158,12 @@ function buildSitemap(products, marketplaceOrigin) {
 
     const slug = encodePathPart(product.slug || product.id)
     if (slug) productPaths.add(`/product/${slug}`)
-    const seller = encodePathPart(product.sellerKey || product.seller_key || product.seller?.key)
-    if (seller) paths.add(`/seller/${seller}`)
+    const seller = String(product.sellerKey || product.seller_key || product.seller?.key || '').trim()
+    if (encodePathPart(seller)) sellerKeys.add(seller)
+  }
+  const branded = await findBrandedSellers(sellerKeys, resolveDomain, sellerDomainSuffix)
+  for (const key of sellerKeys) {
+    if (!branded.has(key)) paths.add(`/seller/${encodePathPart(key)}`)
   }
   for (const path of productPaths) paths.add(path)
   const locations = [...paths].sort()
@@ -145,6 +178,8 @@ function buildSitemap(products, marketplaceOrigin) {
 export function createSitemapService({
   apiBase,
   marketplaceOrigin,
+  sellerDomainSuffix = 'store.digitalhood.info',
+  resolveDomain,
   fetchImpl = globalThis.fetch,
   now = Date.now,
   cacheTtlMs = 15 * 60 * 1000,
@@ -158,7 +193,7 @@ export function createSitemapService({
   async function refresh() {
     try {
       const products = await fetchCatalogue({ apiBase, deadlineMs, fetchImpl })
-      snapshot = { ...buildSitemap(products, marketplaceOrigin), generatedAt: new Date(now()) }
+      snapshot = { ...(await buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix)), generatedAt: new Date(now()) }
       refreshFailure = null
       return { ...snapshot, cacheStatus: 'MISS' }
     } catch (error) {

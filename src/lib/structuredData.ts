@@ -218,9 +218,9 @@ export function buildProductSchema(
   return schema
 }
 
-export function buildSellerProfileSchemas(store: PublicSellerStore): JsonLdObject[] {
+export function buildSellerProfileSchemas(store: PublicSellerStore, canonicalPath?: string): JsonLdObject[] {
   const seller = store.seller
-  const path = `/seller/${encodeURIComponent(seller.key)}`
+  const path = canonicalPath || `/seller/${encodeURIComponent(seller.key)}`
   const url = absoluteUrl(path)
   const id = `${url}#seller`
   const description = text(

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import SEO from '@/components/SEO'
 import { fetchPublicSellerStore, type PublicSellerStore } from '@/api/publicSellers'
+import { fetchSellerStorefrontDomain } from '@/api/storefrontDomains'
+import { getSellerDomainSuffix, isSafeSellerDomainUrl } from '@/lib/sellerDomains'
+import { getActiveSellerCanonical } from '../../shared/sellerCanonical.js'
 import { fetchWooProductBySlug, type WooProduct } from '@/lib/woocommerce'
 import {
   buildBreadcrumbSchema,
@@ -235,8 +238,17 @@ export default function MarketplaceSEO() {
   const [product, setProduct] = useState<WooProduct | null>(null)
   const [rawProduct, setRawProduct] = useState<Record<string, any> | null>(null)
   const [productFailed, setProductFailed] = useState(false)
-  const [sellerStore, setSellerStore] = useState<PublicSellerStore | null>(null)
-  const [sellerFailed, setSellerFailed] = useState(false)
+  const [sellerLookup, setSellerLookup] = useState<{
+    requestedKey: string
+    store: PublicSellerStore | null
+    canonical: string
+    missing: boolean
+  } | null>(null)
+  // Never reuse another seller's canonical when navigating between stores.
+  const currentSellerLookup = sellerLookup?.requestedKey === sellerKey ? sellerLookup : null
+  const sellerStore = currentSellerLookup?.store ?? null
+  const sellerFailed = currentSellerLookup?.missing ?? false
+  const sellerCanonical = currentSellerLookup?.canonical ?? ''
 
   useEffect(() => {
     let cancelled = false
@@ -271,17 +283,38 @@ export default function MarketplaceSEO() {
 
   useEffect(() => {
     let cancelled = false
-    setSellerStore(null)
-    setSellerFailed(false)
+    setSellerLookup(null)
     if (!sellerKey) return () => undefined
 
+    // Preserve the initial server canonical through a transient browser-side
+    // mapping failure, but never read metadata from a different route.
+    const expectedPath = `/seller/${encodeURIComponent(sellerKey)}`
+    const serverGraph = document.head.querySelector<HTMLScriptElement>('script[data-digitalhood-ssr-path]')
+    const initial = serverGraph?.dataset.digitalhoodSsrPath === expectedPath
+      ? document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href || ''
+      : ''
+    const initialCanonical = isSafeSellerDomainUrl(initial) && new URL(initial).pathname === '/' &&
+      !new URL(initial).search && !new URL(initial).hash ? initial : ''
+
     fetchPublicSellerStore(sellerKey)
-      .then((store) => {
-        if (!cancelled) setSellerStore(store)
+      .then(async (store) => {
+        if (cancelled) return
+        let canonical = ''
+        try {
+          const mapping = await fetchSellerStorefrontDomain(store.seller.key)
+          canonical = getActiveSellerCanonical(mapping, store.seller.key, getSellerDomainSuffix())
+        } catch (error) {
+          // A confirmed missing/suspended mapping falls back to the central
+          // profile. Transient errors retain only a same-route server result.
+          if (!isConfirmedNotFound(error) && store.seller.key === sellerKey) canonical = initialCanonical
+        }
+        if (!cancelled) setSellerLookup({ requestedKey: sellerKey, store, canonical, missing: false })
       })
       .catch((error) => {
         // Only a verified 404/410 should become a missing seller for SEO.
-        if (!cancelled) setSellerFailed(isConfirmedNotFound(error))
+        if (!cancelled) setSellerLookup({
+          requestedKey: sellerKey, store: null, canonical: '', missing: isConfirmedNotFound(error),
+        })
       })
 
     return () => {
@@ -364,7 +397,7 @@ export default function MarketplaceSEO() {
     if (sellerKey) {
       if (sellerStore) {
         const seller = sellerStore.seller
-        const path = `/seller/${encodeURIComponent(seller.key)}`
+        const path = sellerCanonical || `/seller/${encodeURIComponent(seller.key)}`
         return {
           title: seller.storeName,
           description:
@@ -375,7 +408,7 @@ export default function MarketplaceSEO() {
           image: seller.profilePhotoUrl || SITE.socialImage,
           ogType: 'profile',
           structuredData: [
-            ...buildSellerProfileSchemas(sellerStore),
+            ...buildSellerProfileSchemas(sellerStore, path),
             buildBreadcrumbSchema(
               [
                 { name: 'Home', path: '/' },
@@ -499,10 +532,15 @@ export default function MarketplaceSEO() {
     productFailed,
     sellerStore,
     sellerFailed,
+    sellerCanonical,
   ])
 
   const serverGraph = document.head.querySelector<HTMLScriptElement>('script[data-digitalhood-ssr-path]')
   if (productSlug && !product && serverGraph?.dataset.digitalhoodSsrPath === pathname) return null
+  // SellerStorePage no longer publishes a competing head. Keep valid initial
+  // metadata until the matching public seller and its hostname are resolved.
+  if (sellerKey && !sellerStore && !sellerFailed &&
+      serverGraph?.dataset.digitalhoodSsrPath === `/seller/${encodeURIComponent(sellerKey)}`) return null
 
   return <SEO priority={routeSeo.noindex ? 1000 : 1} {...routeSeo} />
 }

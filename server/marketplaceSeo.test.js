@@ -133,3 +133,54 @@ test('faceted catalogue, malformed pagination and search results are noindex at 
   assert.equal(search.noindex, true)
   assert.equal(search.title, 'Search DigitalHood products')
 })
+
+test('active same-seller domain makes the marketplace profile and branded homepage share one canonical', async (t) => {
+  const key = 'seller-canonical-fixture'
+  const host = 'fixture-shop.store.digitalhood.info'
+  const canonical = 'https://' + host + '/'
+  const payload = { success: true, seller: { key, storeName: 'Fixture Shop' },
+    domain: { publicSellerKey: key, kind: 'canonical', isCanonical: true, availability: 'active',
+      hostname: host, canonicalHostname: host, url: 'https://' + host, canonicalUrl: 'https://' + host } }
+  t.mock.method(globalThis, 'fetch', async (url) => String(url).includes('/api/public/storefront-hosts/')
+    ? Response.json(payload)
+    : Response.json({ seller: { key, storeName: 'Fixture Shop', tagline: 'Public fixture' } }))
+  const marketplace = await buildServerSeo('/seller/' + key)
+  assert.equal(marketplace.path, '/seller/' + key)
+  assert.equal(marketplace.canonicalUrl, canonical)
+  assert.equal(marketplace.noindex, false)
+  assert.equal(marketplace.graph[0].url, canonical)
+  assert.equal(marketplace.graph[1].url, canonical)
+  const branded = await buildServerSeo('/seller/' + key, { canonicalUrl: canonical, canonicalPath: '/' })
+  assert.equal(branded.canonicalUrl, marketplace.canonicalUrl)
+  assert.match(injectSeo('<head></head>', marketplace), /rel="canonical" href="https:\/\/fixture-shop\.store\.digitalhood\.info\/"|rel="canonical" href="https:\/\/fixture-shop\.store\.digitalhood\.info\/"/)
+})
+
+test('unavailable seller-domain lookup preserves the marketplace seller profile', async (t) => {
+  const key = 'seller-no-domain-fixture'
+  t.mock.method(globalThis, 'fetch', async (url) => String(url).includes('/api/public/storefront-hosts/')
+    ? new Response(null, { status: 404 })
+    : Response.json({ seller: { key, storeName: 'Fixture Shop' } }))
+  const seo = await buildServerSeo('/seller/' + key)
+  assert.equal(seo.canonicalUrl, 'https://store.digitalhood.info/seller/' + key)
+  assert.equal(seo.noindex, false)
+})
+
+test('canonical policy rejects suspended, other-tenant, retired and unsafe domain mappings', async () => {
+  const { getActiveSellerCanonical } = await import('../shared/sellerCanonical.js')
+  const key = 'seller-fixture'
+  const host = 'fixture-shop.store.digitalhood.info'
+  const good = { success: true, seller: { key }, domain: {
+    publicSellerKey: key, kind: 'canonical', isCanonical: true, availability: 'active',
+    hostname: host, canonicalHostname: host, url: 'https://' + host, canonicalUrl: 'https://' + host,
+  } }
+  assert.equal(getActiveSellerCanonical(good, key), 'https://' + host + '/')
+  for (const changed of [
+    { publicSellerKey: 'other-seller' }, { kind: 'retired' },
+    { isCanonical: false }, { availability: 'suspended' },
+    { canonicalUrl: 'https://example.com/' },
+    { canonicalUrl: 'https://' + host + '/product/a' },
+    { canonicalUrl: 'https://' + host + '/?unsafe=1' },
+    { url: 'http://' + host }, { hostname: 'other.store.digitalhood.info' },
+  ]) assert.equal(getActiveSellerCanonical({ ...good, domain: { ...good.domain, ...changed } }, key), '')
+  assert.equal(getActiveSellerCanonical({ ...good, seller: { key: 'other-seller' } }, key), '')
+})

@@ -8,6 +8,8 @@ import { isTestCatalogueListing } from '../shared/publicCataloguePolicy.js'
 import { cleanCatalogueText } from '../shared/catalogueText.js'
 import { getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
 import { getBrowseQuerySeo } from '../shared/browsePagination.js'
+import { resolveSellerDomainForKey } from './sellerDomains.js'
+import { getActiveSellerCanonical } from '../shared/sellerCanonical.js'
 
 const SITE = 'https://store.digitalhood.info'
 const API = process.env.PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -208,7 +210,11 @@ async function sellerSeo(key, options = {}) {
   const seller = data?.seller
   if (!seller?.key) return null
   const path = options.canonicalPath || `/seller/${encodeURIComponent(seller.key)}`
-  const url = options.canonicalUrl || absolute(path)
+  const suffix = process.env.SELLER_STOREFRONT_SUFFIX || process.env.VITE_SELLER_STOREFRONT_SUFFIX || 'store.digitalhood.info'
+  // The branded homepage remains self-canonical. Central seller profiles
+  // prefer the same active hostname without redirecting marketplace shoppers.
+  const mapping = options.canonicalUrl ? null : await resolveSellerDomainForKey(seller.key, { apiBase: API, suffix })
+  const url = options.canonicalUrl || getActiveSellerCanonical(mapping, seller.key, suffix) || absolute(path)
   const description = text(seller.tagline || seller.description || `Shop products from ${seller.storeName} on DigitalHood Marketplace Zambia.`)
   const graph = [
     { '@type': 'ProfilePage', '@id': `${url}#profile`, url, name: `${text(seller.storeName)} on DigitalHood`, description, mainEntity: { '@id': `${url}#seller` } },
