@@ -3,11 +3,20 @@
 > **Single source of truth for the ongoing storefront SEO, catalogue quality and marketplace reliability programme.**
 > Update this file at every implementation checkpoint. Do not mark an issue DONE solely because a commit exists or a crawler stopped reporting it.
 
-**Last updated:** 2026-12-15 (Africa/Lusaka)  
+**Last updated:** 2026-12-18 (Africa/Lusaka)  
 **Production storefront:** https://store.digitalhood.info  
 **Repository:** https://github.com/digitalhood2023-cpu/digitalhood-storefront  
 **Initial implementation PR:** https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/77  
 **Baseline sources:** User-supplied `DigitalHood_SEO_Audit_2026-12-07.pdf` (Semrush, 100-page sample) and 2026-12-09 Screaming Frog exports `internal_all.csv`, `indexability.csv`, `pagination_all.csv`, `issues_overview_report.csv`. These are different crawls; do not merge their counts or claim they measure Google indexing.
+
+
+## Deployment recovery and live SEO evidence — 2026-12-18
+
+- Storefront Coolify Git source was pinned to `cc063f00041833a90b5a5c61ab31e4f1fd181d8a`. Saved `HEAD`, successfully rebuilt `bad54b24c5eea96c3cf14b08f3d8d51e1d4f25cf` (Coolify deployment `fjhrazvmdt1mvdyupotxxeed`), and verified the exact live SHA via /build-version.txt. Restored the missing push-only GitHub webhook; SSL verification and shared webhook secret enabled, ping delivery successful. Actual automatic main push deployment remains to be verified.
+- Storefront sitemap rendered valid application/xml: 570 unique same-origin URLs, 504 products and 34 categories. Initial browser request was slow, then loaded. Resubmission accepted; GSC live URL inspection at 20:54 CAT returned URL available to Google, crawl allowed, page fetch successful. Sitemaps report still shows Couldn't fetch, 0 discovered. Do NOT mark the GSC sitemap issue DONE before Google processes the report.
+- Production payments app serving payments.digitalhood.info is pinned to `ca455f38d6a571f6558b9e5ea2d15ac4df5ed223`. Main at `466b09f1b5b55987b237cc209be78529e1dcfe9d` was 39 commits ahead and includes POS inventory migrations, payment, seller and email changes. No live payment backend changes authorized/performed in this SEO task; isolated/staged migration and provider acceptance needed before a separate production release. Sample live API pages 1–6 returned 100,100,100,100,100,6 public rows, consistent total 506, six pages, no sourcePagination. This snapshot did not reproduce the source-contract mismatch; PR #106 and paired #95 remain drafts, and #95 overlaps seller PR #94. Do not release backend main simply for SEO.
+- PR #94 final head `e8123d6214f1536da13772b24c9e1e29b2b0c231` passed storefront and browser CI. Public seller domain resolver confirmed matching seller key `seller-14decc6f07f94b61`, active canonical mapping to `the-hood.store.digitalhood.info`. Live branded seller rendered H1 The Hood, self canonical, index/follow. Google URL Inspection reports indexed, crawl allowed, successful fetch, indexing allowed, declared canonical same branded URL. PR #94 ready for review; production merge awaits explicit authorization. Post-deploy check central page remains navigable/200, metadata agrees with branded canonical, sitemap excludes duplicate only when mapping confirmed.
+- Draft PR #96 changes only sitemap refresh behavior atop #94: warm after server listener starts, periodic freshness checks, immediate last-complete stale snapshot while background refresh is pending, shared in-flight work, existing 48-hour hard stale limit and backoff retained. Cold or expired snapshots still require validated refresh, with no persistent storage change. Eight isolated sitemap tests and server syntax passed; full CI and retarget after #94 merge still required. No false claim that this proves historic GSC failure root cause or guarantees indexing.
 
 ## Rules for updating the state
 
