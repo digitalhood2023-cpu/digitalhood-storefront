@@ -73,18 +73,62 @@ test('sitemap retains the last complete snapshot and backs off during a failed r
   assert.equal(stale.cacheStatus, 'STALE')
   assert.equal(stale.xml, good.xml)
   assert.equal(stale.productCount, 2)
+  await assert.rejects(sitemap.warm(), /HTTP 503/)
   assert.deepEqual(sitemap.requests, [1, 2, 1, 2, 2])
   assert.equal((await sitemap.getSitemap()).cacheStatus, 'STALE')
   assert.deepEqual(sitemap.requests, [1, 2, 1, 2, 2])
 
   available = true
   sitemap.advance(SITEMAP_RETRY_AFTER_SECONDS * 1000)
-  assert.equal((await sitemap.getSitemap()).cacheStatus, 'MISS')
+  assert.equal((await sitemap.getSitemap()).cacheStatus, 'STALE')
+  assert.equal((await sitemap.warm()).cacheStatus, 'MISS')
+  assert.equal((await sitemap.getSitemap()).cacheStatus, 'HIT')
   assert.deepEqual(sitemap.requests, [1, 2, 1, 2, 2, 1, 2])
 
   available = false
   sitemap.advance(180_001)
   await assert.rejects(sitemap.getSitemap(), /HTTP 503/)
+})
+
+test('warmup shares the cold refresh and stale requests never wait for refresh', async () => {
+  let response = () => Promise.resolve(pageResponse([{ id: 1, slug: 'old' }], 1, 1))
+  const sitemap = fixture(() => response())
+  const [warmed, cold] = await Promise.all([sitemap.warm(), sitemap.getSitemap()])
+  assert.equal(warmed, cold)
+  assert.deepEqual(sitemap.requests, [1])
+
+  let release
+  response = () => new Promise(resolve => { release = resolve })
+  sitemap.advance(1000)
+  const stale = await sitemap.getSitemap()
+  assert.equal(stale.cacheStatus, 'STALE')
+  assert.match(stale.xml, /\/product\/old/)
+  const refresh = sitemap.warm()
+  assert.equal((await sitemap.getSitemap()).cacheStatus, 'STALE')
+  assert.deepEqual(sitemap.requests, [1, 1])
+  release(pageResponse([{ id: 2, slug: 'new' }], 1, 1))
+  await refresh
+  const updated = await sitemap.getSitemap()
+  assert.equal(updated.cacheStatus, 'HIT')
+  assert.match(updated.xml, /\/product\/new/)
+  assert.doesNotMatch(updated.xml, /\/product\/old/)
+})
+
+test('a snapshot older than the hard stale limit is not served while a refresh is pending', async () => {
+  let response = () => Promise.resolve(pageResponse([{ id: 1, slug: 'old' }], 1, 1))
+  const sitemap = fixture(() => response())
+  await sitemap.warm()
+  let release
+  response = () => new Promise(resolve => { release = resolve })
+  sitemap.advance(180_001)
+  const expired = sitemap.getSitemap()
+  const warm = sitemap.warm()
+  assert.deepEqual(sitemap.requests, [1, 1])
+  release(pageResponse([{ id: 2, slug: 'new' }], 1, 1))
+  const [fresh, warmed] = await Promise.all([expired, warm])
+  assert.equal(fresh, warmed)
+  assert.equal(fresh.cacheStatus, 'MISS')
+  assert.doesNotMatch(fresh.xml, /\/product\/old/)
 })
 
 test('sitemap rejects partial and inconsistent snapshots without keeping them', async () => {
