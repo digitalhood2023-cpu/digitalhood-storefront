@@ -629,4 +629,11 @@ app.use(async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`DigitalHood storefront running on port ${PORT}`);
+  // Build the first complete sitemap without waiting for the first crawler.
+  // Subsequent checks are cheap when fresh and share the service backoff.
+  const warmSitemap = () => void sitemap.warm().catch(error => {
+    console.warn('Sitemap background refresh failed:', error?.message || error);
+  });
+  warmSitemap();
+  setInterval(warmSitemap, SITEMAP_RETRY_AFTER_SECONDS * 1000).unref();
 });
