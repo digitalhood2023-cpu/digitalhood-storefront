@@ -202,23 +202,33 @@ export function createSitemapService({
     }
   }
 
+  function refreshIfDue() {
+    if (snapshot && now() - snapshot.generatedAt.getTime() < cacheTtlMs) {
+      return Promise.resolve({ ...snapshot, cacheStatus: 'HIT' })
+    }
+    if (pendingRefresh) return pendingRefresh
+    if (refreshFailure && now() < refreshFailure.retryAt) return Promise.reject(refreshFailure.error)
+    pendingRefresh = refresh().finally(() => { pendingRefresh = null })
+    return pendingRefresh
+  }
+
   return {
+    // Startup/periodic warming uses the same bounded, single-flight refresh as
+    // HTTP requests. Never makes a partially fetched catalogue live.
+    warm: refreshIfDue,
     async getSitemap() {
       const age = now() - snapshot?.generatedAt.getTime()
       if (snapshot && age < cacheTtlMs) return { ...snapshot, cacheStatus: 'HIT' }
 
-      try {
-        if (refreshFailure && now() < refreshFailure.retryAt) throw refreshFailure.error
-        if (!pendingRefresh) {
-          pendingRefresh = refresh().finally(() => { pendingRefresh = null })
-        }
-        return await pendingRefresh
-      } catch (error) {
-        if (snapshot && now() - snapshot.generatedAt.getTime() <= staleTtlMs) {
-          return { ...snapshot, cacheStatus: 'STALE' }
-        }
-        throw error
+      // A known complete snapshot is safer and faster than waiting on a cold
+      // catalogue request. Refresh in the background, retaining the existing
+      // hard stale limit and the retry backoff. Cold/expired snapshots still
+      // fail closed when upstream is unavailable.
+      if (snapshot && age <= staleTtlMs) {
+        void refreshIfDue().catch(() => {})
+        return { ...snapshot, cacheStatus: 'STALE' }
       }
+      return refreshIfDue()
     },
   }
 }
