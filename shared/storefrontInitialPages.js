@@ -1,6 +1,141 @@
 import { getPilotProductContent } from './pilotProductContent.js'
 
 const categoryPages = {
+  '/category/adhesive': [
+    'Phone repair adhesives', 'Phone repair adhesives in Zambia',
+    'Check the adhesive type, applicator and curing instructions for your phone repair before ordering.',
+    ['/category/smartphone-repair', '/category/repair-tools', '/categories'],
+  ],
+  '/category/external-drive': [
+    'External drives and enclosures', 'External drives and enclosures in Zambia',
+    'Compare external drive enclosures by drive size, connection and interface. Check whether storage is included.',
+    ['/category/hdd-enclosure', '/category/usb-hub', '/categories'],
+  ],
+  '/category/tablet': [
+    'Tablets', 'Tablets in Zambia',
+    'Compare tablet screen sizes, storage and connectivity. Check whether each model supports Wi-Fi only or mobile data too.',
+    ['/category/smartphones', '/category/accessories', '/categories'],
+  ],
+  '/category/harddrive-case': [
+    'Hard drive cases', 'Hard drive cases in Zambia',
+    'Match the case to your hard drive dimensions and check the connections shown in the listing.',
+    ['/category/external-drive', '/category/pc-laptops', '/categories'],
+  ],
+  '/category/ram': [
+    'Computer RAM', 'Computer RAM in Zambia',
+    'Check memory generation, module size and laptop or desktop compatibility before buying RAM.',
+    ['/category/pc-laptops', '/category/pc-parts', '/categories'],
+  ],
+  '/category/power-supply': [
+    'Power supplies', 'Power supplies in Zambia',
+    'Compare power supply wattage, voltage and connector details with the requirements of your device.',
+    ['/category/power-cable', '/category/laptop-charger', '/categories'],
+  ],
+  '/category/computer-monitors': [
+    'Computer monitors', 'Computer monitors in Zambia',
+    'Compare monitor size, resolution and video inputs with your computer and desk setup.',
+    ['/category/pc-laptops', '/category/office-accessories', '/categories'],
+  ],
+  '/category/wireless-microphone': [
+    'Wireless microphones', 'Wireless microphones in Zambia',
+    'Compare wireless microphones by receiver connection, number of transmitters and device compatibility.',
+    ['/category/microphone', '/category/bluetooth', '/categories'],
+  ],
+  '/category/massage': [
+    'Massage devices', 'Massage devices in Zambia',
+    'Check the attachments, power source and controls listed for each massage device.',
+    ['/category/accessories', '/category/power-supply', '/categories'],
+  ],
+  '/category/hdd-case': [
+    'HDD cases', 'HDD cases in Zambia',
+    'Compare HDD cases by drive format and check whether a USB cable or separate power adapter is required.',
+    ['/category/harddrive-case', '/category/external-drive', '/categories'],
+  ],
+  '/category/portable-speakers': [
+    'Portable speakers', 'Portable speakers in Zambia',
+    'Compare speaker size, playback time and charging options for listening away from home.',
+    ['/category/bluetooth-speaker', '/category/power-bank', '/categories'],
+  ],
+  '/category/hdd-enclosure': [
+    'Hard drive enclosures', 'Hard drive enclosures in Zambia',
+    'Turn a compatible internal drive into external storage. Check SATA support, drive thickness and USB connection.',
+    ['/category/external-drive', '/category/hdd-case', '/categories'],
+  ],
+  '/category/wristwatches': [
+    'Wristwatches', 'Wristwatches in Zambia',
+    'Compare dial size, strap design and functions on wristwatches from DigitalHood sellers.',
+    ['/category/accessories', '/category/sunglasses', '/categories'],
+  ],
+  '/category/ps': [
+    'PlayStation accessories', 'PlayStation accessories in Zambia',
+    'Check the console generation and connection type before choosing PlayStation accessories.',
+    ['/category/console', '/category/games', '/categories'],
+  ],
+  '/category/smartphone-repair': [
+    'Smartphone repair supplies', 'Smartphone repair supplies in Zambia',
+    'Find phone repair supplies and compare part numbers, tools and model compatibility.',
+    ['/category/smartphone-parts', '/category/screen-replacement', '/categories'],
+  ],
+  '/category/screen-replacement': [
+    'Replacement screens', 'Replacement screens in Zambia',
+    'Check the model number, display type and whether a frame is included before ordering a replacement screen.',
+    ['/category/lcd', '/category/smartphone-parts', '/categories'],
+  ],
+  '/category/pods': [
+    'Earbuds and pods', 'Earbuds and pods in Zambia',
+    'Compare earbud fit, charging case features and pairing options with your phone.',
+    ['/category/wireless-earphones', '/category/headphones', '/categories'],
+  ],
+  '/category/office-accessories': [
+    'Office accessories', 'Office accessories in Zambia',
+    'Find accessories for a desk or shared workspace. Check connections and dimensions against your office equipment.',
+    ['/category/computer-monitors', '/category/printers', '/categories'],
+  ],
+  '/category/bluetooth-speaker': [
+    'Bluetooth speakers', 'Bluetooth speakers in Zambia',
+    'Compare Bluetooth speakers by battery capacity, audio inputs and wireless pairing features.',
+    ['/category/portable-speakers', '/category/bluetooth', '/categories'],
+  ],
+  '/category/portable-drive': [
+    'Portable drives', 'Portable drives in Zambia',
+    'Compare portable storage options and check the drive interface, cable and power requirements.',
+    ['/category/external-drive', '/category/usb-hub', '/categories'],
+  ],
+  '/category/usb-hub': [
+    'USB hubs', 'USB hubs in Zambia',
+    'Compare USB hubs by host connector, available ports and power delivery support for your laptop.',
+    ['/category/accessories', '/category/pc-laptops', '/categories'],
+  ],
+  '/category/replacement-parts': [
+    'Replacement parts', 'Replacement parts in Zambia',
+    'Match replacement components to the original part number, connector layout and device model.',
+    ['/category/smartphone-parts', '/category/screen-replacement', '/categories'],
+  ],
+  '/category/glue': [
+    'Repair glue', 'Repair glue in Zambia',
+    'Check the materials, drying time and pack size listed for each repair glue.',
+    ['/category/adhesive', '/category/smartphone-repair', '/categories'],
+  ],
+  '/category/gaming': [
+    'Gaming accessories', 'Gaming accessories in Zambia',
+    'Compare gaming accessories and check support for your console, computer or mobile device.',
+    ['/category/console', '/category/games', '/categories'],
+  ],
+  '/category/gaming-giftcards': [
+    'Gaming gift cards', 'Gaming gift cards in Zambia',
+    'Check the platform, account region and currency before buying a gaming gift card.',
+    ['/category/games', '/category/console', '/categories'],
+  ],
+  '/category/repair-tools': [
+    'Repair tools', 'Repair tools in Zambia',
+    'Compare tool sets by included bits and sizes for the device you plan to repair.',
+    ['/category/smartphone-repair', '/category/replacement-parts', '/categories'],
+  ],
+  '/category/pc-parts': [
+    'PC parts', 'PC parts in Zambia',
+    'Check the model, form factor and supported connections before choosing components for a computer upgrade.',
+    ['/category/ram', '/category/pc-laptops', '/categories'],
+  ],
   '/category/pc-laptops': [
     'Laptops & computers', 'Laptops & Computers in Zambia',
     'Browse laptops and computers from DigitalHood marketplace sellers. Compare the model, condition, memory and storage before ordering.',

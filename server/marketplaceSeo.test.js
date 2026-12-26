@@ -194,3 +194,55 @@ test('temporary seller failures never emit a successful noindex profile', async 
   fetch.mock.mockImplementation(async () => new Response(null, { status: 404 }))
   assert.equal((await buildServerSeo(path)).noindex, true)
 })
+
+test('public catalogue categories share metadata across HTML, browser and sitemap', async () => {
+  const { getStorefrontInitialPage, storefrontCategoryPaths } = await import('../shared/storefrontInitialPages.js')
+  const { createSitemapService } = await import('./sitemap.js')
+  const origin = 'https://store.digitalhood.info'
+  const { xml } = await createSitemapService({
+    apiBase: 'https://catalogue.example.test',
+    marketplaceOrigin: origin,
+    fetchImpl: async () => Response.json({ products: [], total: 0, totalPages: 0 }),
+  }).getSitemap()
+  for (const slug of [
+    'adhesive',
+    'external-drive',
+    'tablet',
+    'harddrive-case',
+    'ram',
+    'power-supply',
+    'computer-monitors',
+    'wireless-microphone',
+    'massage',
+    'hdd-case',
+    'portable-speakers',
+    'hdd-enclosure',
+    'wristwatches',
+    'ps',
+    'smartphone-repair',
+    'screen-replacement',
+    'pods',
+    'office-accessories',
+    'bluetooth-speaker',
+    'portable-drive',
+    'usb-hub',
+    'replacement-parts',
+    'glue',
+    'gaming',
+    'gaming-giftcards',
+    'repair-tools',
+    'pc-parts',
+  ]) {
+    const path = '/category/' + slug
+    const page = getStorefrontInitialPage(path)
+    assert.ok(page?.links.every(link => link.label), path)
+    assert.ok(storefrontCategoryPaths.includes(path), path)
+    assert.ok(xml.includes('<loc>' + origin + path + '</loc>'), path)
+    const seo = await buildServerSeo(path)
+    assert.equal(seo.title, page.title, path)
+    assert.equal(seo.noindex, false, path)
+    assert.equal((await buildServerSeo(path, { search: '?sort=price' })).noindex, true)
+  }
+  assert.equal(getStorefrontInitialPage('/category/not-a-real-category'), null)
+  assert.ok(!xml.includes('/category/not-a-real-category'))
+})
