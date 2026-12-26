@@ -94,7 +94,15 @@ assert(server.includes('buildServerSeo'), 'server must render route-specific SEO
 assert(server.includes('getIndexHtml(distDir)'), 'server must render the built index template')
 assert(server.includes("X-Robots-Tag"), 'server must protect noindex routes at HTTP level')
 assert(server.includes("X-Content-Type-Options"), 'server must set basic security headers')
-assert(serverSeo.includes('AbortController'), 'remote SEO fetches must have a timeout')
+const deadline = read('server/withDeadline.js')
+assert(
+  serverSeo.includes("import { withDeadline } from './withDeadline.js'") &&
+  serverSeo.includes('withDeadline(timeoutMs, async signal =>') &&
+  serverSeo.includes('fetch(url, { signal,') &&
+  deadline.includes('new AbortController()') && deadline.includes('setTimeout(') &&
+  deadline.includes('controller.abort()') && deadline.includes('Promise.race('),
+  'remote SEO fetches must have a timeout and release waiting callers'
+)
 assert(sitemapService.includes('MAX_SITEMAP_PAGES'), 'dynamic sitemap generation must be bounded')
 assert(serverSeo.includes("'@type': 'Product'"), 'server-rendered product JSON-LD is missing')
 assert(serverSeo.includes("'@type': 'OnlineStore'"), 'server-rendered store JSON-LD is missing')
