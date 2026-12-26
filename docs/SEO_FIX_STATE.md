@@ -3,12 +3,18 @@
 > **Single source of truth for the ongoing storefront SEO, catalogue quality and marketplace reliability programme.**
 > Update this file at every implementation checkpoint. Do not mark an issue DONE solely because a commit exists or a crawler stopped reporting it.
 
-**Last updated:** 2026-12-18 (Africa/Lusaka)  
+**Last updated:** 2026-12-26 (Africa/Lusaka)  
 **Production storefront:** https://store.digitalhood.info  
 **Repository:** https://github.com/digitalhood2023-cpu/digitalhood-storefront  
 **Initial implementation PR:** https://github.com/digitalhood2023-cpu/digitalhood-storefront/pull/77  
 **Baseline sources:** User-supplied `DigitalHood_SEO_Audit_2026-12-07.pdf` (Semrush, 100-page sample) and 2026-12-09 Screaming Frog exports `internal_all.csv`, `indexability.csv`, `pagination_all.csv`, `issues_overview_report.csv`. These are different crawls; do not merge their counts or claim they measure Google indexing.
 
+
+## 2026-12-26 — Storefront timeout investigation
+
+Production build 8571141 matched main. HEAD and GET on /sitemap.xml returned Cloudflare 524 after about 125 seconds upstream. /shops returned 503 with Retry-After 30 then 200. Home, robots, /shop, the Apple 20W pilot and the pending seller profile responded successfully. The seller canonical pointed to the branded homepage. The available Search Console report showed zero discovered pages, last read Dec 18, and one pending canonical validation with zero failures.
+
+A simulated non-settling body prevented all later sitemap refreshes despite the existing abort signal. This is a reproducible failure mode. The original production trigger is unconfirmed. Bound catalogue work, optional seller lookups and seller directory waits independently of network cancellation. Keep complete-snapshot checks, maximum stale ages and retry backoff. Return a retryable response on transient seller profile failures to avoid false noindex. 29 targeted Node tests passed locally. Verify rollout, sitemap XML, live canonical and Google processing separately. Leave #95 and backend changes aside pending specific evidence.
 
 ## Deployment recovery and live SEO evidence — 2026-12-18
 

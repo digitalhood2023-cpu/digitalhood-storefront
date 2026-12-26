@@ -3,6 +3,7 @@ import { storefrontCategoryPaths } from '../shared/storefrontInitialPages.js'
 import { SERVICE_PAGES } from './servicePages.js'
 import { SUPPORT_ALIASES } from './supportPages.js'
 import { getActiveSellerCanonical } from '../shared/sellerCanonical.js'
+import { withDeadline } from './withDeadline.js'
 
 const PAGE_SIZE = 100
 const MAX_SITEMAP_PAGES = 100
@@ -35,6 +36,7 @@ function readCount(value) {
 async function fetchCataloguePage(fetchImpl, url, signal) {
   let response
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    signal.throwIfAborted()
     try {
       response = await fetchImpl(url, {
         headers: { Accept: 'application/json' },
@@ -46,7 +48,7 @@ async function fetchCataloguePage(fetchImpl, url, signal) {
       throw error
     }
     if (attempt === 0 && response.status >= 500 && response.status <= 599 && !signal.aborted) {
-      await response.body?.cancel().catch(() => {})
+      void response.body?.cancel().catch(() => {})
       continue
     }
     break
@@ -66,51 +68,44 @@ async function fetchCataloguePage(fetchImpl, url, signal) {
   return { products: data.products, total, totalPages }
 }
 
-async function fetchCatalogue({ apiBase, deadlineMs, fetchImpl }) {
-  const controller = new AbortController()
-  const deadline = setTimeout(() => controller.abort(), deadlineMs)
+async function fetchCatalogue({ apiBase, fetchImpl }, signal) {
   const getPage = page => {
     const url = new URL(`${apiBase.replace(/\/+$/, '')}/api/products`)
     url.searchParams.set('per_page', String(PAGE_SIZE))
     url.searchParams.set('page', String(page))
     url.searchParams.set('orderby', 'id')
     url.searchParams.set('order', 'asc')
-    return fetchCataloguePage(fetchImpl, url, controller.signal)
+    return fetchCataloguePage(fetchImpl, url, signal)
   }
 
-  try {
-    const first = await getPage(1)
-    if (first.total === 0 && first.products.length === 0 && first.totalPages <= 1) return []
+  const first = await getPage(1)
+  if (first.total === 0 && first.products.length === 0 && first.totalPages <= 1) return []
 
-    const pageSize = first.products.length
-    if (pageSize === 0 || first.totalPages !== Math.ceil(first.total / pageSize)) {
-      throw new Error('Sitemap catalogue returned an incomplete first page.')
-    }
-    const products = [...first.products]
-    for (let page = 2; page <= first.totalPages; page += PAGE_CONCURRENCY) {
-      const count = Math.min(PAGE_CONCURRENCY, first.totalPages - page + 1)
-      const pages = await Promise.all(Array.from({ length: count }, (_, index) => getPage(page + index)))
-      for (const result of pages) {
-        const expectedCount = Math.min(pageSize, first.total - products.length)
-        if (
-          result.total !== first.total || result.totalPages !== first.totalPages ||
-          result.products.length !== expectedCount
-        ) {
-          throw new Error('Sitemap catalogue changed or returned an incomplete page.')
-        }
-        products.push(...result.products)
+  const pageSize = first.products.length
+  if (pageSize === 0 || first.totalPages !== Math.ceil(first.total / pageSize)) {
+    throw new Error('Sitemap catalogue returned an incomplete first page.')
+  }
+  const products = [...first.products]
+  for (let page = 2; page <= first.totalPages; page += PAGE_CONCURRENCY) {
+    const count = Math.min(PAGE_CONCURRENCY, first.totalPages - page + 1)
+    const pages = await Promise.all(Array.from({ length: count }, (_, index) => getPage(page + index)))
+    for (const result of pages) {
+      const expectedCount = Math.min(pageSize, first.total - products.length)
+      if (
+        result.total !== first.total || result.totalPages !== first.totalPages ||
+        result.products.length !== expectedCount
+      ) {
+        throw new Error('Sitemap catalogue changed or returned an incomplete page.')
       }
+      products.push(...result.products)
     }
-
-    const ids = new Set(products.map(product => readCount(product?.id)))
-    if (products.length !== first.total || ids.has(NaN) || ids.has(0) || ids.size !== products.length) {
-      throw new Error('Sitemap catalogue returned missing or duplicate product IDs.')
-    }
-    return products
-  } finally {
-    clearTimeout(deadline)
-    controller.abort()
   }
+
+  const ids = new Set(products.map(product => readCount(product?.id)))
+  if (products.length !== first.total || ids.has(NaN) || ids.has(0) || ids.size !== products.length) {
+    throw new Error('Sitemap catalogue returned missing or duplicate product IDs.')
+  }
+  return products
 }
 
 function encodePathPart(value) {
@@ -124,30 +119,28 @@ function encodePathPart(value) {
 // marketplace profile when its active branded canonical is confirmed.
 // Bound new API work; a failure or budget limit leaves the existing URL
 // discoverable instead of silently losing a seller from the sitemap.
-async function findBrandedSellers(keys, resolveDomain, suffix) {
+async function findBrandedSellers(keys, resolveDomain, suffix, deadlineMs) {
   const branded = new Set()
   if (!resolveDomain || !keys.size) return branded
   const candidates = [...keys].slice(0, 100)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 4000)
   let cursor = 0
   try {
-    await Promise.all(Array.from({ length: Math.min(5, candidates.length) }, async () => {
-      while (!controller.signal.aborted && cursor < candidates.length) {
+    await withDeadline(deadlineMs, signal => Promise.all(Array.from({ length: Math.min(5, candidates.length) }, async () => {
+      while (!signal.aborted && cursor < candidates.length) {
         const key = candidates[cursor++]
         try {
-          const result = await resolveDomain(key, controller.signal)
-          if (getActiveSellerCanonical(result, key, suffix)) branded.add(key)
+          const result = await resolveDomain(key, signal)
+          if (!signal.aborted && getActiveSellerCanonical(result, key, suffix)) branded.add(key)
         } catch { /* keep the existing marketplace profile when uncertain */ }
       }
-    }))
-    return branded
-  } finally {
-    clearTimeout(timer)
+    })))
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error
   }
+  return branded
 }
 
-async function buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix) {
+async function buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix, sellerDeadlineMs) {
   const paths = new Set(PUBLIC_ROUTES)
   const productPaths = new Set()
   const sellerKeys = new Set()
@@ -161,7 +154,7 @@ async function buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDo
     const seller = String(product.sellerKey || product.seller_key || product.seller?.key || '').trim()
     if (encodePathPart(seller)) sellerKeys.add(seller)
   }
-  const branded = await findBrandedSellers(sellerKeys, resolveDomain, sellerDomainSuffix)
+  const branded = await findBrandedSellers(sellerKeys, resolveDomain, sellerDomainSuffix, sellerDeadlineMs)
   for (const key of sellerKeys) {
     if (!branded.has(key)) paths.add(`/seller/${encodePathPart(key)}`)
   }
@@ -185,6 +178,7 @@ export function createSitemapService({
   cacheTtlMs = 15 * 60 * 1000,
   staleTtlMs = 48 * 60 * 60 * 1000,
   deadlineMs = 20_000,
+  sellerDeadlineMs = 4000,
 } = {}) {
   let snapshot
   let pendingRefresh
@@ -192,8 +186,9 @@ export function createSitemapService({
 
   async function refresh() {
     try {
-      const products = await fetchCatalogue({ apiBase, deadlineMs, fetchImpl })
-      snapshot = { ...(await buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix)), generatedAt: new Date(now()) }
+      const products = await withDeadline(deadlineMs, signal => fetchCatalogue({ apiBase, fetchImpl }, signal))
+      const complete = await buildSitemap(products, marketplaceOrigin, resolveDomain, sellerDomainSuffix, sellerDeadlineMs)
+      snapshot = { ...complete, generatedAt: new Date(now()) }
       refreshFailure = null
       return { ...snapshot, cacheStatus: 'MISS' }
     } catch (error) {

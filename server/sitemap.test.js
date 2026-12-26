@@ -216,3 +216,41 @@ test('sitemap omits only seller profiles with a confirmed same-seller active bra
   assert.match(result.xml, /<loc>https:\/\/store\.digitalhood\.info\/product\/branded-item<\/loc>/)
   assert.equal(result.productCount, 4)
 })
+
+test('a stalled body cannot pin sitemap refresh or overwrite a later successful retry', { timeout: 1500 }, async () => {
+  let release
+  const sitemap = fixture(() => {
+    if (release) return pageResponse([{ id: 2, slug: 'new' }], 1, 1)
+    return { ok: true, json: () => new Promise(resolve => { release = resolve }) }
+  }, { deadlineMs: 30 })
+  const warm = sitemap.warm()
+  const first = sitemap.getSitemap()
+  await Promise.all([assert.rejects(warm, { name: 'AbortError' }), assert.rejects(first, { name: 'AbortError' })])
+  await assert.rejects(sitemap.warm(), { name: 'AbortError' })
+  assert.deepEqual(sitemap.requests, [1])
+  sitemap.advance(SITEMAP_RETRY_AFTER_SECONDS * 1000)
+  const good = await sitemap.getSitemap()
+  assert.match(good.xml, /product\/new/)
+  release({ products: [{ id: 1, slug: 'late' }], total: 1, totalPages: 1 })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal((await sitemap.getSitemap()).xml, good.xml)
+})
+
+test('a stuck optional seller lookup cannot hold a complete catalogue hostage', { timeout: 1500 }, async () => {
+  const sitemap = fixture(() => pageResponse([{ id: 1, slug: 'ready', sellerKey: 'local' }], 1, 1), {
+    sellerDeadlineMs: 20,
+    resolveDomain: () => new Promise(() => {}),
+  })
+  const result = await sitemap.warm()
+  assert.match(result.xml, /product\/ready/)
+  assert.match(result.xml, /seller\/local/)
+})
+
+test('a hanging HTTP error body cancellation does not block the retry', { timeout: 1500 }, async () => {
+  let tries = 0
+  const sitemap = fixture(() => ++tries === 1
+    ? { status: 502, body: { cancel: () => new Promise(() => {}) } }
+    : pageResponse([{ id: 1, slug: 'visible' }], 1, 1))
+  assert.match((await sitemap.warm()).xml, /product\/visible/)
+  assert.equal(tries, 2)
+})

@@ -184,3 +184,13 @@ test('canonical policy rejects suspended, other-tenant, retired and unsafe domai
   ]) assert.equal(getActiveSellerCanonical({ ...good, domain: { ...good.domain, ...changed } }, key), '')
   assert.equal(getActiveSellerCanonical({ ...good, seller: { key: 'other-seller' } }, key), '')
 })
+
+test('temporary seller failures never emit a successful noindex profile', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }))
+  const path = '/seller/temporary-fixture'
+  await assert.rejects(buildServerSeo(path), { statusCode: 503 })
+  fetch.mock.mockImplementation(async () => Response.json({}))
+  await assert.rejects(buildServerSeo(path), { statusCode: 503 })
+  fetch.mock.mockImplementation(async () => new Response(null, { status: 404 }))
+  assert.equal((await buildServerSeo(path)).noindex, true)
+})

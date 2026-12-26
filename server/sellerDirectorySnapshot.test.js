@@ -49,3 +49,30 @@ test('distinguishes a confirmed empty directory from malformed payloads', async 
   const empty = createSellerDirectorySnapshot({ apiBase, fetchImpl: async () => Response.json(payload([])) })
   assert.deepEqual(await empty.get(), [])
 })
+
+test('a stalled directory response releases concurrent readers and allows a later retry', { timeout: 1500 }, async () => {
+  let time = 0
+  const snapshot = createSellerDirectorySnapshot({
+    apiBase, now: () => time, timeoutMs: 25,
+    fetchImpl: () => time ? Response.json(payload([seller])) : new Promise(() => {}),
+  })
+  await Promise.all([assert.rejects(snapshot.get()), assert.rejects(snapshot.get())])
+  time = 31_000
+  assert.deepEqual(await snapshot.get(), [seller])
+})
+
+test('a recent directory stays available during a slow refresh', { timeout: 1500 }, async () => {
+  let time = 0
+  let release
+  const snapshot = createSellerDirectorySnapshot({
+    apiBase, now: () => time, freshMs: 100, staleMs: 500,
+    fetchImpl: () => time ? new Promise(resolve => { release = resolve }) : Response.json(payload([seller])),
+  })
+  await snapshot.get()
+  time = 150
+  assert.deepEqual(await snapshot.get(), [seller])
+  time = 501
+  const expired = snapshot.get()
+  release(Response.json(payload([])))
+  assert.deepEqual(await expired, [])
+})

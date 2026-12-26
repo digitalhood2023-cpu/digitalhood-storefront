@@ -1,4 +1,5 @@
 import { normalizeStorefrontSellers } from '../shared/storefrontInitialPages.js'
+import { withDeadline } from './withDeadline.js'
 
 const PAGE_SIZE = 12
 export const SELLER_DIRECTORY_RETRY_SECONDS = 30
@@ -21,7 +22,7 @@ export function createSellerDirectorySnapshot({
   now = Date.now,
   freshMs = 60_000,
   staleMs = 15 * 60_000,
-  timeoutMs = 4000,
+  timeoutMs = 8000,
 } = {}) {
   const endpoint = `${apiBase.replace(/\/+$/, '')}/api/public/sellers?sort=featured&page=1&per_page=${PAGE_SIZE}`
   let snapshot
@@ -30,13 +31,14 @@ export function createSellerDirectorySnapshot({
 
   async function refresh() {
     try {
-      const response = await fetchImpl(endpoint, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(timeoutMs),
+      const sellers = await withDeadline(timeoutMs, async signal => {
+        const response = await fetchImpl(endpoint, {
+          headers: { Accept: 'application/json' },
+          signal,
+        })
+        if (!response.ok) throw new Error(`Seller directory returned HTTP ${response.status}.`)
+        return publicSellerLinks(await response.json())
       })
-      if (!response.ok) throw new Error(`Seller directory returned HTTP ${response.status}.`)
-
-      const sellers = publicSellerLinks(await response.json())
       snapshot = { sellers, at: now() }
       failure = undefined
       return sellers
@@ -53,6 +55,10 @@ export function createSellerDirectorySnapshot({
       try {
         if (failure && now() < failure.retryAt) throw failure.error
         pending ??= refresh().finally(() => { pending = undefined })
+        if (snapshot && now() - snapshot.at <= staleMs) {
+          void pending.catch(() => {})
+          return snapshot.sellers
+        }
         return await pending
       } catch (error) {
         if (snapshot && now() - snapshot.at <= staleMs) return snapshot.sellers
