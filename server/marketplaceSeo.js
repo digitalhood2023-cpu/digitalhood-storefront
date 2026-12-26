@@ -10,6 +10,7 @@ import { getStorefrontInitialPage } from '../shared/storefrontInitialPages.js'
 import { getBrowseQuerySeo } from '../shared/browsePagination.js'
 import { resolveSellerDomainForKey } from './sellerDomains.js'
 import { getActiveSellerCanonical } from '../shared/sellerCanonical.js'
+import { withDeadline } from './withDeadline.js'
 
 const SITE = 'https://store.digitalhood.info'
 const API = process.env.PAYMENTS_API_URL || 'https://payments.digitalhood.info'
@@ -61,26 +62,22 @@ const finite = (value) => value != null && String(value).trim() !== '' && Number
 const json = (value) => JSON.stringify(value)
   .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
-async function fetchJson(url) {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 4000)
-  try {
-    const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } })
-    if (!response.ok) return null
-    return await response.json()
-  } catch { return null } finally { clearTimeout(timeout) }
+function fetchJson(url, timeoutMs = 4000) {
+  return withDeadline(timeoutMs, async signal => {
+    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+    if (response.status === 404 || response.status === 410) return null
+    if (!response.ok) throw new Error(`Catalogue lookup returned HTTP ${response.status}`)
+    const payload = await response.json()
+    if (payload === null) throw new Error('Empty catalogue response')
+    return payload
+  })
 }
 
 async function fetchPublicProduct(slug) {
   const endpoint = /^\d+$/.test(slug) ? slug : `slug/${encodeURIComponent(slug)}`
   try {
-    const response = await fetch(`${API}/api/products/${endpoint}?include_variations=0`, {
-      signal: AbortSignal.timeout(6000),
-      headers: { Accept: 'application/json' },
-    })
-    if (response.status === 404 || response.status === 410) return null
-    if (!response.ok) throw new Error(`Catalogue returned ${response.status}`)
-    const data = await response.json()
+    const data = await fetchJson(`${API}/api/products/${endpoint}?include_variations=0`, 6000)
+    if (data === null) return null
     const product = data?.product || data
     if (!product?.id || !product.name) throw new Error('Catalogue response was incomplete')
     return product
@@ -189,7 +186,7 @@ async function productSeo(slug, options = {}) {
     ? product.categories.find((entry) => /^[a-z0-9-]+$/.test(entry?.slug || '') && entry.slug !== 'categorizes')
     : null
   const sellerDomain = productSellerKey && !options.sellerCanonicalUrl
-    ? await fetchJson(`${API}/api/public/storefront-hosts/seller/${encodeURIComponent(productSellerKey)}`)
+    ? await fetchJson(`${API}/api/public/storefront-hosts/seller/${encodeURIComponent(productSellerKey)}`).catch(() => null)
     : null
   const sellerCanonicalUrl = options.sellerCanonicalUrl || sellerDomain?.domain?.url || ''
   return {
@@ -206,9 +203,16 @@ async function productSeo(slug, options = {}) {
 }
 
 async function sellerSeo(key, options = {}) {
-  const data = await fetchJson(`${API}/api/public/sellers/${encodeURIComponent(key)}`)
-  const seller = data?.seller
-  if (!seller?.key) return null
+  let seller
+  try {
+    const data = await fetchJson(`${API}/api/public/sellers/${encodeURIComponent(key)}`)
+    if (data === null) return null
+    seller = data?.seller
+    if (!seller?.key) throw new Error('Incomplete seller profile')
+  } catch (cause) {
+    // Reuse the HTTP retry path instead of telling crawlers to remove a valid seller.
+    throw Object.assign(new Error('Seller profile temporarily unavailable', { cause }), { statusCode: 503 })
+  }
   const path = options.canonicalPath || `/seller/${encodeURIComponent(seller.key)}`
   const suffix = process.env.SELLER_STOREFRONT_SUFFIX || process.env.VITE_SELLER_STOREFRONT_SUFFIX || 'store.digitalhood.info'
   // The branded homepage remains self-canonical. Central seller profiles
