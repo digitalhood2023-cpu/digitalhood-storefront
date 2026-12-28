@@ -460,8 +460,9 @@ export default function CheckoutPage() {
     phone: '',
     address: '',
     address2: '',
-    city: 'Lusaka',
-    province: 'Lusaka',
+    // A buyer's delivery destination must be explicit, never guessed.
+    city: '',
+    province: '',
     postcode: DEFAULT_POSTCODE,
     paymentPhone: '',
   })
@@ -490,6 +491,9 @@ export default function CheckoutPage() {
     savedAddresses.length === 0 ||
     isAddingCheckoutAddress
 
+  // Never display a location-derived fee or offer a payment element before
+  // a real destination is provided. The backend remains authoritative.
+  const hasDeliveryLocation = Boolean(formData.city.trim() && formData.province.trim())
   const shipping = getShippingDetails({
     subtotal,
     city: formData.city,
@@ -616,8 +620,8 @@ export default function CheckoutPage() {
       phone: address.phone || current.phone,
       address: address.address1 || current.address,
       address2: address.address2 || current.address2,
-      city: address.city || current.city || 'Lusaka',
-      province: address.province || current.province || 'Lusaka',
+      city: address.city || '',
+      province: address.province || '',
       postcode: address.postcode || current.postcode || DEFAULT_POSTCODE,
       paymentPhone: current.paymentPhone || address.phone || current.phone,
     }))
@@ -665,8 +669,8 @@ export default function CheckoutPage() {
       phone: current.phone || customer?.billing?.phone || '',
       address: '',
       address2: '',
-      city: current.city || 'Lusaka',
-      province: current.province || 'Lusaka',
+      city: '',
+      province: '',
       postcode: current.postcode || DEFAULT_POSTCODE,
     }))
 
@@ -881,18 +885,10 @@ export default function CheckoutPage() {
           legacyShipping.address2 ||
           legacyBilling.address2 ||
           '',
-        city:
-          current.city ||
-          defaultSavedAddress.city ||
-          legacyShipping.city ||
-          legacyBilling.city ||
-          'Lusaka',
-        province:
-          current.province ||
-          defaultSavedAddress.province ||
-          legacyShipping.province ||
-          legacyBilling.province ||
-          'Lusaka',
+        // A selected saved address is the only authority for its location.
+        // Never substitute an unrelated legacy address or a default city.
+        city: defaultSavedAddress.city || '',
+        province: defaultSavedAddress.province || '',
         postcode:
           current.postcode ||
           defaultSavedAddress.postcode ||
@@ -927,16 +923,10 @@ export default function CheckoutPage() {
         legacyShipping.address2 ||
         legacyBilling.address2 ||
         '',
-      city:
-        current.city ||
-        legacyShipping.city ||
-        legacyBilling.city ||
-        'Lusaka',
-      province:
-        current.province ||
-        legacyShipping.province ||
-        legacyBilling.province ||
-        'Lusaka',
+      // Existing account location fields may prefill a new address, but
+      // absent data must not become an assumed Lusaka destination.
+      city: current.city || legacyShipping.city || legacyBilling.city || '',
+      province: current.province || legacyShipping.province || legacyBilling.province || '',
       postcode:
         current.postcode ||
         legacyShipping.postcode ||
@@ -2174,21 +2164,30 @@ export default function CheckoutPage() {
                   )}
                 </section>
 
-                <div className="mb-4 rounded-2xl bg-green-50 p-3 text-xs font-semibold text-green-700">
-                  <div className="flex items-start gap-2">
-                    <Truck className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>
-                      <p className="font-black text-green-800">
-                        {deliveryTitle} · {deliveryEstimate}
-                      </p>
-                      <p className="mt-0.5">
-                        {shipping.isLusaka
-                          ? shipping.countdown
-                          : 'Delivery timing is confirmed from your address.'}
-                      </p>
+                {hasDeliveryLocation ? (
+                  <div className="mb-4 rounded-2xl bg-green-50 p-3 text-xs font-semibold text-green-700">
+                    <div className="flex items-start gap-2">
+                      <Truck className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div>
+                        <p className="font-black text-green-800">
+                          {deliveryTitle} · {deliveryEstimate}
+                        </p>
+                        <p className="mt-0.5">
+                          {shipping.isLusaka
+                            ? shipping.countdown
+                            : 'Delivery timing is confirmed from your address.'}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="mb-4 rounded-2xl bg-slate-50 p-3 text-xs text-slate-700">
+                    <div className="flex items-start gap-2">
+                      <Truck className="mt-0.5 h-4 w-4 shrink-0" />
+                      <p>Enter your delivery city and province to see charges and timing.</p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-3 border-t border-dh-light-gray pt-4">
                   <div className="flex justify-between text-dh-dark-gray">
@@ -2200,14 +2199,16 @@ export default function CheckoutPage() {
                     <span>Delivery</span>
 
                     <span>
-                      {deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)}
+                      {hasDeliveryLocation
+                        ? deliveryFee === 0 ? 'Free' : formatPrice(deliveryFee)
+                        : 'Enter city and province'}
                     </span>
                   </div>
 
                   <div className="flex justify-between border-t border-dh-light-gray pt-3 font-display text-xl font-bold text-dh-primary">
                     <span>Total</span>
 
-                    <span>{formatPrice(finalTotal)}</span>
+                    <span>{hasDeliveryLocation ? formatPrice(finalTotal) : 'Calculated after address'}</span>
                   </div>
                 </div>
 
@@ -2334,7 +2335,13 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
-                {paymentMethod === 'card' && (
+                {paymentMethod === 'card' && !hasDeliveryLocation && (
+                  <p className="mt-2.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+                    Enter your delivery city and province before card payment options become available.
+                  </p>
+                )}
+
+                {paymentMethod === 'card' && hasDeliveryLocation && (
                   <div className="mt-2.5">
                     <Elements
                       stripe={stripePromise}
@@ -2364,7 +2371,9 @@ export default function CheckoutPage() {
                       ? 'Checkout unavailable'
                       : isSubmitting
                         ? 'Placing your order…'
-                        : `Place order · ${formatPrice(finalTotal)}`}
+                        : hasDeliveryLocation
+                          ? `Place order · ${formatPrice(finalTotal)}`
+                          : 'Enter delivery city and province'}
                   </Button>
                 )}
 
